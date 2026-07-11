@@ -16,9 +16,21 @@ dist-ssr
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
+
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+node_modules/
+dist/
+.env
+
+# Prisma / DB
+prisma/dev.db
+*.db
+*.db-journal
+
+# OS
+.DS_Store
