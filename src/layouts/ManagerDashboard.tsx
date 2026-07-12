@@ -1,16 +1,26 @@
-import { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const managerActions = [
-  { label: "Dashboard", description: "Open the manager dashboard overview." },
-  { label: "Edit records", description: "Modify records from any module." },
-  { label: "View reports", description: "Access performance, sales, and cash reports." },
-  { label: "Approve corrections", description: "Approve or reject system corrections." },
-  { label: "Register a new user", description: "Create new cashier accounts." }
+  { key: "dashboard", label: "Dashboard", description: "Open the manager dashboard overview." },
+  { key: "records", label: "Edit records", description: "Modify records from any module." },
+  { key: "reports", label: "View reports", description: "Access performance, sales, and cash reports." },
+  { key: "corrections", label: "Approve corrections", description: "Approve or reject system corrections." },
+  { key: "register", label: "Register a new user", description: "Create new cashier accounts." }
 ];
 
-export default function ManagerDashboard({ children, topCards }: { children: ReactNode; topCards?: ReactNode }) {
+export default function ManagerDashboard({
+  children,
+  topCards,
+  activeAction,
+  onActionSelect
+}: {
+  children: ReactNode;
+  topCards?: ReactNode;
+  activeAction?: string;
+  onActionSelect?: (action: string) => void;
+}) {
   const { user, logout } = useAuth();
 
   return (
@@ -27,7 +37,14 @@ export default function ManagerDashboard({ children, topCards }: { children: Rea
         <div className="sidebar-extra sidebar-extra--manager">
           <h4>Manager Actions</h4>
           {managerActions.map((action) => (
-            <button key={action.label} className="sidebar-extra-button">{action.label}</button>
+            <button
+              key={action.key}
+              type="button"
+              className={`sidebar-extra-button${activeAction === action.key ? " active" : ""}`}
+              onClick={() => onActionSelect?.(action.key)}
+            >
+              {action.label}
+            </button>
           ))}
         </div>
       </aside>

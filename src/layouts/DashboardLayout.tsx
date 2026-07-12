@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 type DashboardLayoutProps = {
@@ -10,12 +11,12 @@ type DashboardLayoutProps = {
 };
 
 const navItems = [
-  { id: "admin", label: "Executive Dashboard", path: "/admin" },
-  { id: "manager", label: "Operations Console", path: "/manager" },
-  { id: "cashier", label: "Cashier Terminal", path: "/cashier" }
+  { id: "dashboard", label: "Dashboard", path: "/cashier" }
 ];
 
 export default function DashboardLayout({ roleName, active, sidebarSection, children }: DashboardLayoutProps) {
+  const { user, logout } = useAuth();
+
   return (
     <div className="dashboard-shell">
       <aside className="dashboard-sidebar">
@@ -32,7 +33,7 @@ export default function DashboardLayout({ roleName, active, sidebarSection, chil
             <NavLink
               key={item.id}
               to={item.path}
-              className={`sidebar-link ${item.id === active ? "active" : ""}`}
+              className={`sidebar-link ${active === "cashier" ? "active" : ""}`}
             >
               {item.label}
             </NavLink>
@@ -48,9 +49,21 @@ export default function DashboardLayout({ roleName, active, sidebarSection, chil
             <h1>{roleName}</h1>
             <p className="header-text">Welcome back — your workspace is ready for today&apos;s operations.</p>
           </div>
-          <div className="header-status">
-            <span className="status-pill status-pill--online">SYSTEM ONLINE</span>
-            <span>2026-06-17 13:03:09</span>
+          <div className="header-status header-profile">
+            <div className="profile-badge">
+              <div className="profile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.418 0-8 1.79-8 4v2h16v-2c0-2.21-3.582-4-8-4Z" />
+                </svg>
+              </div>
+              <div>
+                <div className="profile-name">{user?.username || "Cashier"}</div>
+                <div className="profile-role">{user?.roleName || "Cashier"}</div>
+              </div>
+            </div>
+            <button className="profile-logout" onClick={() => logout()}>
+              Logout
+            </button>
           </div>
         </header>
 
