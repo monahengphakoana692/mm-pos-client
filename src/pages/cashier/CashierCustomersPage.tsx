@@ -40,9 +40,9 @@ export default function CashierCustomersPage() {
     fetchCustomers();
   }, []);
 
-  const handleViewOrders = (customerId: number) => {
-    navigate(`/cashier/customer/${customerId}/orders`);
-  };
+const handleViewProfile = (customerId: number) => {
+  navigate(`/cashier/customer/${customerId}/profile`);
+};
 
   return (
     <div className="customers-page">
@@ -94,9 +94,9 @@ export default function CashierCustomersPage() {
                   <td>
                     <button
                       className="action-button"
-                      onClick={() => handleViewOrders(customer.customerId)}
+                      onClick={() => handleViewProfile(customer.customerId)}
                     >
-                      View Orders
+                      View Profile
                     </button>
                   </td>
                 </tr>

@@ -43,7 +43,7 @@ export default function CashierDashboardPage() {
     const fetchSummary = async () => {
       try {
         setLoading(true);
-        const response = await api.get(`/admin/cashier-summary?range=${range}`);
+        const response = await api.get(`/admin/dashboard/cashier?range=${range}`);
         setSummary(response.data);
         setError(response.data?.message || "");
       } catch (err: any) {

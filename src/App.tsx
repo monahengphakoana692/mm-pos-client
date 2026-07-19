@@ -12,6 +12,12 @@ import CashierLayout from "./pages/cashier/CashierLayout";
 import CashierDashboardPage from "./pages/cashier/CashierDashboardPage";
 import CashierCustomersPage from "./pages/cashier/CashierCustomersPage";
 import CashierCustomerOrdersPage from "./pages/cashier/CashierCustomerOrdersPage";
+import CustomerRegistration from "./pages/cashier/CustomerRegistration";
+import CustomerProfilePage from "./pages/cashier/CustomerProfilePage";
+import AddCategory from "./pages/cashier/AddCategory";
+import AddProduct from "./pages/cashier/AddProduct";
+import CaptureSales from "./pages/cashier/SalesPage";
+import LaybyPage from "./pages/cashier/LaybyPage";
 
 function App() {
   return (
@@ -31,6 +37,12 @@ function App() {
             <Route index element={<CashierDashboardPage />} />
             <Route path="customers" element={<CashierCustomersPage />} />
             <Route path="customer/:customerId/orders" element={<CashierCustomerOrdersPage />} />
+            <Route path="register-customer" element={<CustomerRegistration />} />
+            <Route path="customer/:customerId/profile" element={<CustomerProfilePage />} />
+            <Route path="add-category" element={<AddCategory />} />
+            <Route path="add-product" element={<AddProduct/>} />
+            <Route path="capture-sales" element={<CaptureSales/>} />
+             <Route path="layby" element={<LaybyPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

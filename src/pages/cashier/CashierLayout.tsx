@@ -19,7 +19,7 @@ export default function CashierLayout() {
 
         <nav className="sidebar-nav">
           <NavLink
-            to="/cashier"
+            to="/cashier/"
             className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
           >
             Dashboard
@@ -30,6 +30,39 @@ export default function CashierLayout() {
           >
             View Customers
           </NavLink>
+          <NavLink
+            to="/cashier/register-customer"
+            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+            Register Customer
+          </NavLink>
+                              <NavLink
+            to="/cashier/add-category"
+            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+           Add Category
+          </NavLink>
+
+           <NavLink
+            to="/cashier/add-product"
+            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+           Add Product
+          </NavLink>
+
+          <NavLink
+            to="/cashier/capture-sales"
+            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+           Capture Sales
+          </NavLink>
+                    <NavLink
+            to="/cashier/layby"
+            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+          Layby
+          </NavLink>
+          
         </nav>
       </aside>
 
