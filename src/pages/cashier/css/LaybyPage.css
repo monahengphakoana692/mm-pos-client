@@ -465,3 +465,270 @@
         display: block;
     }
 }
+
+/* Customer Search Styles */
+.customer-search-group {
+    position: relative;
+}
+
+.search-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.customer-search-input {
+    width: 100%;
+    padding: 8px 36px 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    background: white;
+    height: 38px;
+}
+
+.customer-search-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.clear-customer-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 0 4px;
+    transition: color 0.2s;
+}
+
+.clear-customer-btn:hover {
+    color: #ef4444;
+}
+
+/* Customer Search Results */
+.customer-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    margin-top: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.customer-results .search-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.15s;
+}
+
+.customer-results .search-item:hover {
+    background: #f1f5f9;
+}
+
+.customer-results .search-item strong {
+    color: #1e293b;
+    font-size: 14px;
+}
+
+.customer-results .search-item .customer-phone {
+    display: inline-block;
+    margin-right: 12px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.customer-results .search-item .customer-email {
+    display: inline-block;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.search-results.no-results {
+    padding: 16px 12px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+/* Selected Customer Info */
+.selected-customer-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 14px;
+    background: #eff6ff;
+    border-radius: 6px;
+    margin-top: 8px;
+    border: 1px solid #bfdbfe;
+    flex-wrap: wrap;
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.selected-customer-info .customer-name {
+    font-weight: 600;
+    color: #1e293b;
+    font-size: 14px;
+}
+
+.selected-customer-info .customer-phone,
+.selected-customer-info .customer-email {
+    font-size: 13px;
+    color: #475569;
+}
+
+/* Update responsive styles */
+@media (max-width: 1024px) {
+    .form-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .layby-page {
+        padding: 16px;
+    }
+
+    .layby-container {
+        padding: 16px;
+    }
+
+    .layby-header {
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+    }
+
+    .view-laybys-btn {
+        width: 100%;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .product-search {
+        flex-direction: column;
+    }
+
+    .add-btn {
+        width: 100%;
+    }
+
+    .product-table td,
+    .product-table th {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    .summary-box {
+        flex-direction: column;
+        gap: 8px;
+        padding: 16px;
+    }
+
+    .summary-row {
+        flex-direction: row;
+        justify-content: space-between;
+        width: 100%;
+        padding: 4px 0;
+    }
+
+    .summary-row span:first-child {
+        margin-bottom: 0;
+    }
+
+    .summary-row.balance span:last-child {
+        font-size: 18px;
+    }
+
+    .selected-customer-info {
+        flex-direction: column;
+        gap: 4px;
+        align-items: flex-start;
+    }
+
+    .customer-results .search-item .customer-phone,
+    .customer-results .search-item .customer-email {
+        display: block;
+        margin-right: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .layby-page {
+        padding: 12px;
+    }
+
+    .layby-container {
+        padding: 12px;
+    }
+
+    .layby-header h2 {
+        font-size: 20px;
+    }
+
+    .product-table td input[type="number"] {
+        width: 50px;
+    }
+
+    .search-item .sku,
+    .search-item .stock {
+        display: block;
+    }
+
+    .summary-box {
+        padding: 12px;
+    }
+
+    .summary-row span:last-child {
+        font-size: 16px;
+    }
+
+    .summary-row.balance span:last-child {
+        font-size: 17px;
+    }
+}
+
+/* Scrollbar Styling for Search Results */
+.customer-results::-webkit-scrollbar {
+    width: 6px;
+}
+
+.customer-results::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 3px;
+}
+
+.customer-results::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+
+.customer-results::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}

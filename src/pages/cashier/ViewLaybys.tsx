@@ -5,7 +5,7 @@ import "./css/ViewLaybys.css";
 
 type Layby = {
     laybyId: number;
-    invoiceNumber: string;
+    laybyNumber: string;
     customer: {
         firstName: string;
         lastName: string;
@@ -18,6 +18,7 @@ type Layby = {
     expiryDate: string;
     createdAt: string;
     notes?: string;
+    laybyItems?: LaybyItem[]; // Add laybyItems to the Layby type
 };
 
 type LaybyItem = {
@@ -28,6 +29,7 @@ type LaybyItem = {
     product?: {
         productName: string;
         sku: string;
+        sellingPrice: number;
     };
 };
 
@@ -39,7 +41,6 @@ export default function ViewLaybys() {
     const [filter, setFilter] = useState("ALL");
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedLayby, setSelectedLayby] = useState<Layby | null>(null);
-    const [laybyItems, setLaybyItems] = useState<LaybyItem[]>([]);
     const [showModal, setShowModal] = useState(false);
 
     useEffect(() => {
@@ -50,6 +51,7 @@ export default function ViewLaybys() {
         try {
             setLoading(true);
             const response = await api.get("/admin/models/laybys");
+            console.log("Laybys response:", response.data);
             if (response.data.success) {
                 setLaybys(response.data.data);
             } else {
@@ -63,27 +65,14 @@ export default function ViewLaybys() {
         }
     };
 
-    const loadLaybyItems = async (laybyId: number) => {
-        try {
-            const response = await api.get(`/admin/models/laybys/${laybyId}/items`);
-            if (response.data.success) {
-                setLaybyItems(response.data.data);
-            }
-        } catch (err) {
-            console.error("Load layby items error:", err);
-        }
-    };
-
-    const viewLaybyDetails = async (layby: Layby) => {
+    const viewLaybyDetails = (layby: Layby) => {
         setSelectedLayby(layby);
-        await loadLaybyItems(layby.laybyId);
         setShowModal(true);
     };
 
     const closeModal = () => {
         setShowModal(false);
         setSelectedLayby(null);
-        setLaybyItems([]);
     };
 
     const goBack = () => {
@@ -136,8 +125,8 @@ export default function ViewLaybys() {
         if (searchTerm) {
             const search = searchTerm.toLowerCase();
             const customerName = `${layby.customer.firstName} ${layby.customer.lastName}`.toLowerCase();
-            const invoice = layby.invoiceNumber.toLowerCase();
-            return customerName.includes(search) || invoice.includes(search);
+            const laybyNumber = layby.laybyNumber.toLowerCase();
+            return customerName.includes(search) || laybyNumber.includes(search);
         }
         
         return true;
@@ -176,7 +165,7 @@ export default function ViewLaybys() {
                         <label>Search:</label>
                         <input
                             type="text"
-                            placeholder="Search by customer or invoice..."
+                            placeholder="Search by customer or layby number..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -194,7 +183,7 @@ export default function ViewLaybys() {
                         <table className="layby-table">
                             <thead>
                                 <tr>
-                                    <th>Invoice</th>
+                                    <th>Layby #</th>
                                     <th>Customer</th>
                                     <th>Total</th>
                                     <th>Deposit</th>
@@ -209,7 +198,7 @@ export default function ViewLaybys() {
                                     filteredLaybys.map(layby => (
                                         <tr key={layby.laybyId}>
                                             <td className="invoice-cell">
-                                                <strong>{layby.invoiceNumber}</strong>
+                                                <strong>{layby.laybyNumber}</strong>
                                             </td>
                                             <td>
                                                 {layby.customer.firstName} {layby.customer.lastName}
@@ -295,8 +284,8 @@ export default function ViewLaybys() {
                         <div className="modal-body">
                             <div className="detail-grid">
                                 <div className="detail-item">
-                                    <label>Invoice:</label>
-                                    <span>{selectedLayby.invoiceNumber}</span>
+                                    <label>Layby Number:</label>
+                                    <span>{selectedLayby.laybyNumber}</span>
                                 </div>
                                 <div className="detail-item">
                                     <label>Customer:</label>
@@ -358,15 +347,16 @@ export default function ViewLaybys() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {laybyItems.map(item => (
-                                            <tr key={item.laybyItemId}>
-                                                <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
-                                                <td>{item.quantity}</td>
-                                                <td>{formatCurrency(item.unitPrice)}</td>
-                                                <td>{formatCurrency(item.quantity * item.unitPrice)}</td>
-                                            </tr>
-                                        ))}
-                                        {laybyItems.length === 0 && (
+                                        {selectedLayby.laybyItems && selectedLayby.laybyItems.length > 0 ? (
+                                            selectedLayby.laybyItems.map((item: LaybyItem) => (
+                                                <tr key={item.laybyItemId}>
+                                                    <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
+                                                    <td>{item.quantity}</td>
+                                                    <td>{formatCurrency(item.unitPrice)}</td>
+                                                    <td>{formatCurrency(item.quantity * item.unitPrice)}</td>
+                                                </tr>
+                                            ))
+                                        ) : (
                                             <tr>
                                                 <td colSpan={4} className="empty-state">No items found</td>
                                             </tr>

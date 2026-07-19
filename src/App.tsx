@@ -18,6 +18,11 @@ import AddCategory from "./pages/cashier/AddCategory";
 import AddProduct from "./pages/cashier/AddProduct";
 import CaptureSales from "./pages/cashier/SalesPage";
 import LaybyPage from "./pages/cashier/LaybyPage";
+import ViewLaybys from "./pages/cashier/ViewLaybys";
+import ViewCategories from "./pages/cashier/ViewCategories";
+import OrderPage from "./pages/cashier/OrderPage";
+import ViewOrders from "./pages/cashier/ViewOrders";
+import PaymentPage from "./pages/cashier/PaymentPage";
 
 function App() {
   return (
@@ -42,7 +47,12 @@ function App() {
             <Route path="add-category" element={<AddCategory />} />
             <Route path="add-product" element={<AddProduct/>} />
             <Route path="capture-sales" element={<CaptureSales/>} />
-             <Route path="layby" element={<LaybyPage />} />
+            <Route path="layby" element={<LaybyPage />} />
+            <Route path="view-laybys" element={<ViewLaybys />} />
+            <Route path="view-categories" element={<ViewCategories />} />
+            <Route path="orders" element={<OrderPage />} />
+            <Route path="view-orders" element={<ViewOrders />} />
+            <Route path="payments" element={<PaymentPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

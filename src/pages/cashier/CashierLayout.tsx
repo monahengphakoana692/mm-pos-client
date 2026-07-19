@@ -62,6 +62,20 @@ export default function CashierLayout() {
           >
           Layby
           </NavLink>
+
+          <NavLink
+              to="/cashier/orders"
+              className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+              Orders
+          </NavLink>
+
+          <NavLink
+              to="/cashier/payments"
+              className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
+          >
+              Payments
+          </NavLink>
           
         </nav>
       </aside>

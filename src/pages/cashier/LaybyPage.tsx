@@ -49,7 +49,9 @@ export default function LaybyPage() {
     const [customers, setCustomers] = useState<Customer[]>([]);
     
     const [search, setSearch] = useState("");
-    const [selectedCustomer, setSelectedCustomer] = useState("");
+    const [customerSearch, setCustomerSearch] = useState("");
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+    const [showCustomerResults, setShowCustomerResults] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [cart, setCart] = useState<CartItem[]>([]);
     const [deposit, setDeposit] = useState(0);
@@ -62,6 +64,7 @@ export default function LaybyPage() {
     const [submitting, setSubmitting] = useState(false);
     
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const customerSearchRef = useRef<HTMLInputElement>(null);
     const [showResults, setShowResults] = useState(false);
 
     useEffect(() => {
@@ -96,6 +99,17 @@ export default function LaybyPage() {
         }
     };
 
+    // Filter customers based on search
+    const filteredCustomers = useMemo(() => {
+        if (!customerSearch.trim()) return [];
+        const keyword = customerSearch.toLowerCase();
+        return customers.filter(customer => 
+            `${customer.firstName} ${customer.lastName}`.toLowerCase().includes(keyword) ||
+            customer.phone.includes(keyword) ||
+            customer.email?.toLowerCase().includes(keyword)
+        ).slice(0, 10);
+    }, [customers, customerSearch]);
+
     // Filter products based on search
     const filteredProducts = useMemo(() => {
         if (!search.trim()) return [];
@@ -106,6 +120,19 @@ export default function LaybyPage() {
             product.barcode?.toLowerCase().includes(keyword)
         ).slice(0, 10);
     }, [products, search]);
+
+    const selectCustomer = (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setCustomerSearch(`${customer.firstName} ${customer.lastName} - ${customer.phone}`);
+        setShowCustomerResults(false);
+        setError("");
+    };
+
+    const clearCustomer = () => {
+        setSelectedCustomer(null);
+        setCustomerSearch("");
+        setShowCustomerResults(false);
+    };
 
     // Add product to cart
     const addToCart = () => {
@@ -228,7 +255,7 @@ export default function LaybyPage() {
 
         try {
             const laybyData = {
-                customerId: Number(selectedCustomer),
+                customerId: Number(selectedCustomer.customerId),
                 userId: user.userId,
                 items: cart.map(item => ({
                     productId: item.productId,
@@ -249,7 +276,7 @@ export default function LaybyPage() {
                 setMessage("Layby created successfully!");
                 setCart([]);
                 setDeposit(0);
-                setSelectedCustomer("");
+                clearCustomer();
                 setNotes("");
                 setSearch("");
                 setSelectedProduct(null);
@@ -303,22 +330,71 @@ export default function LaybyPage() {
                 {/* Customer & Details Form - Compact Row Layout */}
                 <div className="layby-form">
                     <div className="form-row">
-                        <div className="form-group">
+                        <div className="form-group customer-search-group">
                             <label>Customer *</label>
-                            <select
-                                value={selectedCustomer}
-                                onChange={(e) => setSelectedCustomer(e.target.value)}
-                            >
-                                <option value="">Select Customer</option>
-                                {customers.map(customer => (
-                                    <option 
-                                        key={customer.customerId} 
-                                        value={customer.customerId}
+                            <div className="search-wrapper">
+                                <input
+                                    ref={customerSearchRef}
+                                    type="text"
+                                    placeholder="Search by name, phone, or email..."
+                                    value={customerSearch}
+                                    onChange={(e) => {
+                                        setCustomerSearch(e.target.value);
+                                        setShowCustomerResults(true);
+                                        if (!e.target.value) {
+                                            clearCustomer();
+                                        }
+                                    }}
+                                    onFocus={() => setShowCustomerResults(true)}
+                                    onBlur={() => {
+                                        setTimeout(() => setShowCustomerResults(false), 200);
+                                    }}
+                                    className="customer-search-input"
+                                />
+                                {selectedCustomer && (
+                                    <button 
+                                        className="clear-customer-btn"
+                                        onClick={clearCustomer}
+                                        type="button"
                                     >
-                                        {customer.firstName} {customer.lastName} - {customer.phone}
-                                    </option>
-                                ))}
-                            </select>
+                                        ✕
+                                    </button>
+                                )}
+                                {showCustomerResults && customerSearch && filteredCustomers.length > 0 && (
+                                    <div className="search-results customer-results">
+                                        {filteredCustomers.map(customer => (
+                                            <div
+                                                key={customer.customerId}
+                                                className="search-item"
+                                                onMouseDown={() => selectCustomer(customer)}
+                                            >
+                                                <strong>{customer.firstName} {customer.lastName}</strong>
+                                                <br />
+                                                <span className="customer-phone">📞 {customer.phone}</span>
+                                                {customer.email && (
+                                                    <span className="customer-email">✉️ {customer.email}</span>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                {showCustomerResults && customerSearch && filteredCustomers.length === 0 && (
+                                    <div className="search-results no-results">
+                                        <p>No customers found.</p>
+                                    </div>
+                                )}
+                            </div>
+                            {selectedCustomer && (
+                                <div className="selected-customer-info">
+                                    <span className="customer-name">
+                                        {selectedCustomer.firstName} {selectedCustomer.lastName}
+                                    </span>
+                                    <span className="customer-phone">📞 {selectedCustomer.phone}</span>
+                                    {selectedCustomer.email && (
+                                        <span className="customer-email">✉️ {selectedCustomer.email}</span>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         <div className="form-group">
