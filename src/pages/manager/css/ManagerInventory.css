@@ -1,0 +1,14 @@
+.inventory-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.movement-qty {
+  font-weight: 700;
+  color: #059669;
+}
+
+.movement-qty--out {
+  color: #dc2626;
+}

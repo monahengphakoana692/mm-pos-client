@@ -1,0 +1,28 @@
+.customer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.customer-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.customer-profile-avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 1.1rem;
+}
+
+.customer-profile-head h3 {
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.customer-profile-head p {
+  color: #64748b;
+  font-size: 0.88rem;
+}

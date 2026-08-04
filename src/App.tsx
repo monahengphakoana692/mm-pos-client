@@ -4,10 +4,23 @@ import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
 import ManagerLayout from "./pages/manager/ManagerLayout";
 import ManagerDashboardPage from "./pages/manager/ManagerDashboardPage";
-import ManagerRecordsPage from "./pages/manager/ManagerRecordsPage";
-import ManagerReportsPage from "./pages/manager/ManagerReportsPage";
-import ManagerCorrectionsPage from "./pages/manager/ManagerCorrectionsPage";
-import ManagerRegisterPage from "./pages/manager/ManagerRegisterPage";
+import ManagerSalesPage from "./pages/manager/ManagerSalesPage";
+import ManagerOrdersPage from "./pages/manager/ManagerOrdersPage";
+import ManagerLaybysPage from "./pages/manager/ManagerLaybysPage";
+import ManagerPaymentsPage from "./pages/manager/ManagerPaymentsPage";
+import ManagerCustomersPage from "./pages/manager/ManagerCustomersPage";
+import ManagerProductsPage from "./pages/manager/ManagerProductsPage";
+import ManagerCategoriesPage from "./pages/manager/ManagerCategoriesPage";
+import ManagerInventoryPage from "./pages/manager/ManagerInventoryPage";
+import ManagerSuppliersPage from "./pages/manager/ManagerSuppliersPage";
+import ManagerPurchasesPage from "./pages/manager/ManagerPurchasesPage";
+import ManagerExpensesPage from "./pages/manager/ManagerExpensesPage";
+import ManagerStaffPage from "./pages/manager/ManagerStaffPage";
+import SalesReportsPage from "./pages/manager/SalesReportsPage";
+import InventoryReportsPage from "./pages/manager/InventoryReportsPage";
+import FinancialReportsPage from "./pages/manager/FinancialReportsPage";
+import CustomerReportsPage from "./pages/manager/CustomerReportsPage";
+import ManagerSettingsPage from "./pages/manager/ManagerSettingsPage";
 import CashierLayout from "./pages/cashier/CashierLayout";
 import CashierDashboardPage from "./pages/cashier/CashierDashboardPage";
 import CashierCustomersPage from "./pages/cashier/CashierCustomersPage";
@@ -32,11 +45,25 @@ function App() {
           <Route path="/" element={<Login />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/manager" element={<ManagerLayout />}>
-            <Route index element={<ManagerDashboardPage />} />
-            <Route path="records" element={<ManagerRecordsPage />} />
-            <Route path="reports" element={<ManagerReportsPage />} />
-            <Route path="corrections" element={<ManagerCorrectionsPage />} />
-            <Route path="register" element={<ManagerRegisterPage />} />
+            <Route index element={<Navigate to="/manager/dashboard" replace />} />
+            <Route path="dashboard" element={<ManagerDashboardPage />} />
+            <Route path="sales" element={<ManagerSalesPage />} />
+            <Route path="orders" element={<ManagerOrdersPage />} />
+            <Route path="laybys" element={<ManagerLaybysPage />} />
+            <Route path="payments" element={<ManagerPaymentsPage />} />
+            <Route path="customers" element={<ManagerCustomersPage />} />
+            <Route path="products" element={<ManagerProductsPage />} />
+            <Route path="categories" element={<ManagerCategoriesPage />} />
+            <Route path="inventory" element={<ManagerInventoryPage />} />
+            <Route path="suppliers" element={<ManagerSuppliersPage />} />
+            <Route path="purchases" element={<ManagerPurchasesPage />} />
+            <Route path="expenses" element={<ManagerExpensesPage />} />
+            <Route path="staff" element={<ManagerStaffPage />} />
+            <Route path="reports/sales" element={<SalesReportsPage />} />
+            <Route path="reports/inventory" element={<InventoryReportsPage />} />
+            <Route path="reports/financial" element={<FinancialReportsPage />} />
+            <Route path="reports/customers" element={<CustomerReportsPage />} />
+            <Route path="settings" element={<ManagerSettingsPage />} />
           </Route>
           <Route path="/cashier" element={<CashierLayout />}>
             <Route index element={<CashierDashboardPage />} />

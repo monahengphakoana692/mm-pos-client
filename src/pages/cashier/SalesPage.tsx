@@ -349,7 +349,7 @@ onChange={e=>setPaymentMethod(e.target.value)}
 >
 <option value="CASH">Cash</option>
 <option value="CARD">Card</option>
-<option value="MOBILE">Mobile Money</option>
+          <option value="MOBILE_MONEY">Mobile Money</option>
 </select>
 </div>
 

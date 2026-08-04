@@ -1,0 +1,35 @@
+.settings-tab-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-card-title {
+  font-size: 1.05rem;
+  color: #0f172a;
+  margin-bottom: 0.25rem;
+}
+
+.settings-card-subtitle {
+  color: #64748b;
+  font-size: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #eef2f7;
+}
+
+.settings-hint {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.settings-checkbox {
+  align-self: end;
+  padding-bottom: 0.75rem;
+}

@@ -1,0 +1,10 @@
+.supplier-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.supplier-avatar {
+  background: #f1f5f9;
+  color: #64748b;
+}

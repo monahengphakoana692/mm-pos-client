@@ -1,0 +1,13 @@
+.sales-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sales-total {
+  font-size: 0.9rem;
+}
+
+.sales-total strong {
+  color: #0f172a;
+}

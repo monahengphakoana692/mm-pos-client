@@ -41,7 +41,7 @@ export default function CashierCustomerOrdersPage() {
           setCustomer(customerRes.data.data);
         }
 
-        const ordersRes = await api.get(`/admin/customer/${customerId_num}/orders`);
+        const ordersRes = await api.get(`/admin/customers/${customerId_num}/orders`);
         if (ordersRes.data.success) {
           setOrders(ordersRes.data.data || []);
         }

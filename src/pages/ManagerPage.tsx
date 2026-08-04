@@ -66,7 +66,7 @@ export default function ManagerPage() {
   useEffect(() => {
     const fetchSummary = async () => {
       try {
-        const response = await api.get("/admin/manager-summary");
+        const response = await api.get("/admin/dashboard/manager");
         if (response.data.success) {
           setSummary(response.data.data);
         } else {
@@ -81,7 +81,7 @@ export default function ManagerPage() {
 
     const fetchRoles = async () => {
       try {
-        const response = await api.get("/admin/roles");
+        const response = await api.get("/admin/models/roles");
         if (response.data.success) {
           setRoles(response.data.data || []);
         }
@@ -109,7 +109,7 @@ export default function ManagerPage() {
     setFormSuccess("");
 
     try {
-      const response = await api.post("/admin/users/register", {
+      const response = await api.post("/admin/users", {
         ...formData,
         roleId: formData.roleId ? Number(formData.roleId) : null,
         status: formData.status || "ACTIVE"

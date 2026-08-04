@@ -1,159 +1,190 @@
-import { useEffect, useState } from "react";
-import api from "../../services/api";
-import "./manager.css";
+import {
+  DollarSign,
+  ShoppingCart,
+  Package,
+  CircleDollarSign,
+  TriangleAlert,
+  Users,
+  TrendingUp,
+  Activity,
+  PackageSearch
+} from "lucide-react";
+import ManagerPageHeader from "./components/ManagerPageHeader";
+import ManagerStatusBadge from "./components/ManagerStatusBadge";
+import SimpleBarChart from "./components/SimpleBarChart";
+import { buildInventoryItems, products, sales, activities, dashboardStats, salesTrend, formatCurrency, formatNumber, formatDate } from "./mockData";
+import "./css/ManagerShared.css";
+import "./css/ManagerDashboard.css";
 
-type LowInventoryItem = {
-  productName: string;
-  quantityAvailable: number;
-};
+const recentSales = sales.slice(0, 6);
+const lowStockItems = buildInventoryItems(products)
+  .filter((item) => item.stockStatus !== "In Stock")
+  .slice(0, 6);
 
-type DashboardSummary = {
-  cashFlowToday: number;
-  writtenOrderValueToday: number;
-  expensesToday: number;
-  outstandingReceivables: number;
-  orderArrears: number;
-  laybyReserves: number;
-  activeOrders: number;
-  activeLaybys: number;
-  lowInventoryCount: number;
-  depletedInventoryCount: number;
-  lowInventoryItems: LowInventoryItem[];
-  mtdSalesValue: number;
-  mtdReceipts: number;
-  mtdNetCash: number;
+const statCards = [
+  { key: "todaySales", label: "Today's Sales", value: formatCurrency(dashboardStats.todaySales), icon: DollarSign, accent: "#2563eb", bg: "#eff6ff", note: "Gross sales recorded today" },
+  { key: "todayOrders", label: "Today's Orders", value: formatNumber(dashboardStats.todayOrders), icon: ShoppingCart, accent: "#f59e0b", bg: "#fffbeb", note: "Orders placed today" },
+  { key: "activeLaybys", label: "Active Laybys", value: formatNumber(dashboardStats.activeLaybys), icon: Package, accent: "#10b981", bg: "#ecfdf5", note: "Laybys in progress" },
+  { key: "receivables", label: "Outstanding Receivables", value: formatCurrency(dashboardStats.outstandingReceivables), icon: CircleDollarSign, accent: "#8b5cf6", bg: "#f5f3ff", note: "Customer balance due" },
+  { key: "lowStock", label: "Low Stock Products", value: formatNumber(dashboardStats.lowStockProducts), icon: TriangleAlert, accent: "#ef4444", bg: "#fef2f2", note: "Need to reorder soon" },
+  { key: "customers", label: "Total Customers", value: formatNumber(dashboardStats.totalCustomers), icon: Users, accent: "#14b8a6", bg: "#f0fdfa", note: "Registered customers" }
+];
+
+const overview = [
+  { label: "Sales Today", value: formatCurrency(dashboardStats.salesToday), trend: "+12.4% vs yesterday", trendUp: true },
+  { label: "Sales This Week", value: formatCurrency(dashboardStats.salesThisWeek), trend: "+8.1% vs last week", trendUp: true },
+  { label: "Sales This Month", value: formatCurrency(dashboardStats.salesThisMonth), trend: "+5.1% vs last month", trendUp: true }
+];
+
+const activityIcon: Record<string, { icon: typeof Activity; color: string; bg: string }> = {
+  sale: { icon: ShoppingCart, color: "#2563eb", bg: "#eff6ff" },
+  stock: { icon: PackageSearch, color: "#f59e0b", bg: "#fffbeb" },
+  price: { icon: DollarSign, color: "#8b5cf6", bg: "#f5f3ff" },
+  customer: { icon: Users, color: "#10b981", bg: "#ecfdf5" },
+  layby: { icon: Package, color: "#14b8a6", bg: "#f0fdfa" },
+  staff: { icon: Activity, color: "#ef4444", bg: "#fef2f2" }
 };
 
 export default function ManagerDashboardPage() {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const fetchSummary = async () => {
-      try {
-        const response = await api.get("/admin/manager-summary");
-        if (response.data.success) {
-          setSummary(response.data.data);
-        } else {
-          setError(response.data.message || "Unable to load dashboard summary.");
-        }
-      } catch (err: any) {
-        setError(err?.response?.data?.message || "Unable to connect to the server.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSummary();
-  }, []);
-
   return (
     <>
-      <section className="dashboard-top-cards">
-        {summary ? (
-          <>
-            <article className="dashboard-card">
-              <p className="card-label">Cash Flow Today</p>
-              <h2>M{summary.cashFlowToday.toFixed(2)}</h2>
-              <p className="card-note">Payments collected today across till channels.</p>
-              <p className="card-detail">Written order value today: M{summary.writtenOrderValueToday.toFixed(2)}</p>
-            </article>
-            <article className="dashboard-card">
-              <p className="card-label">Expenses Today</p>
-              <h2>M{summary.expensesToday.toFixed(2)}</h2>
-              <p className="card-note">Wages, fuel expenditures, and logistical burn.</p>
-              <p className="card-detail">Expenses / income ratio: {summary.cashFlowToday > 0 ? Math.round((summary.expensesToday / summary.cashFlowToday) * 100) : 0}%</p>
-            </article>
-            <article className="dashboard-card">
-              <p className="card-label">Outstanding Receivables</p>
-              <h2>M{summary.outstandingReceivables.toFixed(2)}</h2>
-              <p className="card-note">Outstanding arrears pending active collections.</p>
-              <div className="receivable-breakdown">
-                <span>Order Arrears: M{summary.orderArrears.toFixed(2)}</span>
-                <span>Layby Reserves: M{summary.laybyReserves.toFixed(2)}</span>
-              </div>
-            </article>
-          </>
-        ) : null}
-      </section>
+      <ManagerPageHeader
+        title="Business Dashboard"
+        subtitle="A live summary of sales, inventory, receivables and customer activity."
+      />
 
-      {loading && (
-        <div className="dashboard-module dashboard-module--wide">
-          <h3>Loading dashboard summary...</h3>
-        </div>
-      )}
+      <div className="m-grid m-grid--stats">
+        {statCards.map((card) => (
+          <article className={`m-stat-card m-stat-card--accent m-stat-card--${card.key === "todaySales" ? "blue" : card.key === "todayOrders" ? "amber" : card.key === "activeLaybys" ? "emerald" : card.key === "receivables" ? "violet" : card.key === "lowStock" ? "red" : "teal"}`} key={card.key}>
+            <div className="m-stat-top">
+              <span className="m-stat-label">{card.label}</span>
+              <span className="m-stat-icon" style={{ backgroundColor: card.bg, color: card.accent }}>
+                <card.icon size={20} />
+              </span>
+            </div>
+            <div className="m-stat-value">{card.value}</div>
+            <span className="m-stat-note">{card.note}</span>
+          </article>
+        ))}
+      </div>
 
-      {error && (
-        <div className="dashboard-module dashboard-module--wide">
-          <h3>Dashboard Error</h3>
-          <p>{error}</p>
-        </div>
-      )}
+      <div className="m-grid m-grid--3">
+        {overview.map((item) => (
+          <article className="m-stat-card" key={item.label}>
+            <div className="m-stat-top">
+              <span className="m-stat-label">{item.label}</span>
+              <span className={`m-trend m-trend--${item.trendUp ? "up" : "down"}`}>
+                <TrendingUp size={14} />
+                {item.trend}
+              </span>
+            </div>
+            <div className="m-stat-value">{item.value}</div>
+          </article>
+        ))}
+      </div>
 
-      {summary && (
-        <>
-          <div className="dashboard-row-cards">
-            <article className="dashboard-card dashboard-card--compact">
-              <p className="card-label">Active Orders</p>
-              <h2>{summary.activeOrders}</h2>
-              <p className="card-note">contracts</p>
-            </article>
-            <article className="dashboard-card dashboard-card--compact">
-              <p className="card-label">Layby Reserves</p>
-              <h2>{summary.activeLaybys}</h2>
-              <p className="card-note">active</p>
-            </article>
-            <article className="dashboard-card dashboard-card--compact">
-              <p className="card-label">Low Inventory</p>
-              <h2>{summary.lowInventoryCount}</h2>
-              <p className="card-note">articles</p>
-            </article>
-            <article className="dashboard-card dashboard-card--compact">
-              <p className="card-label">Depleted Cards</p>
-              <h2>{summary.depletedInventoryCount}</h2>
-              <p className="card-note">empty</p>
-            </article>
+      <div className="dashboard-grid m-grid--2">
+        <article className="m-card dashboard-sales-chart">
+          <div className="m-card-header">
+            <div>
+              <h3>Sales Trend</h3>
+              <p>Daily sales for the last 14 days</p>
+            </div>
           </div>
+          <SimpleBarChart data={salesTrend} height={240} formatValue={formatCurrency} />
+        </article>
 
-          <div className="dashboard-grid dashboard-grid--two">
-            <article className="dashboard-card dashboard-card--dark dashboard-card--wide">
-              <h3>MTD Executive Performance</h3>
-              <div className="performance-row">
-                <div>
-                  <p className="metric-label">New sales contract value MTD</p>
-                  <p className="metric-value">M{summary.mtdSalesValue.toFixed(2)}</p>
+        <article className="m-card dashboard-activity">
+          <div className="m-card-header">
+            <div>
+              <h3>Recent Activity</h3>
+              <p>Latest events across the business</p>
+            </div>
+          </div>
+          <div className="m-activity-list">
+            {activities.map((item) => {
+              const meta = activityIcon[item.type] ?? activityIcon.sale;
+              return (
+                <div className="m-activity-item" key={item.id}>
+                  <span className="m-activity-dot" style={{ backgroundColor: meta.bg, color: meta.color }}>
+                    <meta.icon size={16} />
+                  </span>
+                  <div>
+                    <div className="m-activity-text">{item.text}</div>
+                    <div className="m-activity-time">{item.time}</div>
+                  </div>
                 </div>
-                <div>
-                  <p className="metric-label">Cash receipts collected MTD</p>
-                  <p className="metric-value">M{summary.mtdReceipts.toFixed(2)}</p>
-                </div>
-              </div>
-              <div className="performance-footer">
-                <p>Net realized cash MTD: <strong>M{summary.mtdNetCash.toFixed(2)}</strong></p>
-              </div>
-            </article>
+              );
+            })}
+          </div>
+        </article>
+      </div>
 
-            <article className="dashboard-card dashboard-card--alerts dashboard-card--wide">
-              <div className="alerts-header">
-                <h3>Critical Attention Alerts</h3>
-                <span className="badge">Automatic Scanner</span>
-              </div>
-              {summary.lowInventoryItems.map((item) => (
-                <div key={item.productName} className="alert-row alert-row--warning">
-                  <strong>{item.productName}</strong>
-                  <p>Current available: {item.quantityAvailable} units</p>
-                </div>
+      <div className="m-table-wrap">
+        <div className="dashboard-table-header">
+          <h3>Recent Sales</h3>
+          <span className="m-cell-muted">Latest transactions</span>
+        </div>
+        <div className="m-table-scroll">
+          <table className="m-table">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Cashier</th>
+                <th>Amount</th>
+                <th>Payment Method</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentSales.map((sale) => (
+                <tr key={sale.id}>
+                  <td className="m-cell-strong">{sale.id}</td>
+                  <td>{sale.customer}</td>
+                  <td>{sale.cashier}</td>
+                  <td className="m-cell-money">{formatCurrency(sale.total)}</td>
+                  <td>{sale.paymentMethod}</td>
+                  <td><ManagerStatusBadge status={sale.status} /></td>
+                  <td className="m-cell-muted">{formatDate(sale.date)}</td>
+                </tr>
               ))}
-              {!summary.lowInventoryItems.length && (
-                <div className="alert-row alert-row--info">
-                  <p>No low stock alerts at this time.</p>
-                </div>
-              )}
-            </article>
-          </div>
-        </>
-      )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="m-table-wrap">
+        <div className="dashboard-table-header">
+          <h3>Low Stock Alerts</h3>
+          <span className="m-cell-muted">Products approaching minimum levels</span>
+        </div>
+        <div className="m-table-scroll">
+          <table className="m-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Current Stock</th>
+                <th>Minimum Stock</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lowStockItems.map((item) => (
+                <tr key={item.id}>
+                  <td className="m-cell-strong">{item.name}</td>
+                  <td>{item.sku}</td>
+                  <td>{item.stock}</td>
+                  <td>{item.minStock}</td>
+                  <td><ManagerStatusBadge status={item.stockStatus} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </>
   );
 }

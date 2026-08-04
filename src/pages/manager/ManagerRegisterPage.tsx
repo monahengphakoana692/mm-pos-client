@@ -46,7 +46,7 @@ export default function ManagerRegisterPage() {
   useEffect(() => {
     const fetchRoles = async () => {
       try {
-        const response = await api.get("/admin/roles");
+        const response = await api.get("/admin/models/roles");
         if (response.data.success) {
           setRoles(response.data.data || []);
         }
@@ -57,7 +57,7 @@ export default function ManagerRegisterPage() {
 
     const fetchStatuses = async () => {
       try {
-        const response = await api.get("/admin/user-statuses");
+        const response = await api.get("/admin/user-status-options");
         if (response.data.success) {
           setStatusOptions(response.data.data || []);
         }
@@ -85,7 +85,7 @@ export default function ManagerRegisterPage() {
     setFormSuccess("");
 
     try {
-      const response = await api.post("/admin/users/register", {
+      const response = await api.post("/admin/users", {
         ...formData,
         roleId: formData.roleId ? Number(formData.roleId) : null,
         status: formData.status || "ACTIVE"

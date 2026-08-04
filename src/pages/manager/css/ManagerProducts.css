@@ -1,0 +1,27 @@
+.product-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.product-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: #047857;
+  background: #d1fae5;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.product-stock--low {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.product-stock--empty {
+  color: #b91c1c;
+  background: #fee2e2;
+}

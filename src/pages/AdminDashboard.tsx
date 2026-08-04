@@ -33,7 +33,7 @@ export default function AdminDashboard() {
   const fetchModel = async (model: string) => {
     setMessage("");
     try {
-      const response = await api.get(`/admin/${model}`);
+      const response = await api.get(`/admin/models/${model}`);
       if (response.data.success) {
         setItems(response.data.data);
         setSelectedItem(null);
@@ -58,10 +58,10 @@ export default function AdminDashboard() {
 
   const handleSave = async () => {
     if (!selectedItem) {
-      const response = await api.post(`/admin/${activeModel}`, formData);
+      const response = await api.post(`/admin/models/${activeModel}`, formData);
       setMessage(response.data.success ? "Record created." : "Failed to create record.");
     } else {
-      const response = await api.put(`/admin/${activeModel}/${selectedItem[Object.keys(selectedItem)[0]]}`, formData);
+      const response = await api.put(`/admin/models/${activeModel}/${selectedItem[Object.keys(selectedItem)[0]]}`, formData);
       setMessage(response.data.success ? "Record updated." : "Failed to update record.");
     }
     fetchModel(activeModel);
@@ -69,7 +69,7 @@ export default function AdminDashboard() {
 
   const handleDelete = async () => {
     if (!selectedItem) return;
-    const response = await api.delete(`/admin/${activeModel}/${selectedItem[Object.keys(selectedItem)[0]]}`);
+    const response = await api.delete(`/admin/models/${activeModel}/${selectedItem[Object.keys(selectedItem)[0]]}`);
     setMessage(response.data.success ? "Record deleted." : "Failed to delete record.");
     fetchModel(activeModel);
   };

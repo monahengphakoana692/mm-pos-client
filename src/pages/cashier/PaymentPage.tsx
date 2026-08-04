@@ -413,7 +413,7 @@ export default function PaymentPage() {
                                 {paymentType === "ORDER" ? (
                                     orders.length === 0 ? (
                                         <p className="empty-state">
-                                            No orders with balance found for this customer.
+                                            No orders with balance 9 found for this customer.
                                             <br />
                                             <small>Orders must have balance &gt; 0 and be in PENDING, IN_PROGRESS, or READY status.</small>
                                         </p>

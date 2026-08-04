@@ -1,0 +1,32 @@
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 1.25rem;
+}
+
+.dashboard-sales-chart {
+  min-width: 0;
+}
+
+.dashboard-activity {
+  min-width: 0;
+}
+
+.dashboard-table-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.35rem 0.6rem;
+}
+
+.dashboard-table-header h3 {
+  font-size: 1.05rem;
+  color: #0f172a;
+}
+
+@media (max-width: 1120px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
