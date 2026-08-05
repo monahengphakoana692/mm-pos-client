@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(null);
         localStorage.removeItem(USER_STORAGE_KEY);
         localStorage.removeItem(TOKEN_STORAGE_KEY);
-        navigate("/login");
+        navigate("/", { replace: true });
     }, [navigate]);
 
     const resetTimer = useCallback(() => {

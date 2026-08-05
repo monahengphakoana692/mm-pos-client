@@ -45,11 +45,11 @@ export default function AddProduct() {
     >
   ) => {
 
-    const { name, value, checked, type } = e.target;
+    const { name, value, type } = e.target;
 
     setForm({
       ...form,
-      [name]: type === "checkbox" ? checked : value
+      [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value
     });
 
   };

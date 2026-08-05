@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { RequireAuth, RequireRole } from "./components/RequireAuth";
 import Login from "./pages/Login";
+import AccessDenied from "./pages/AccessDenied";
 import AdminDashboard from "./pages/AdminDashboard";
 import ManagerLayout from "./pages/manager/ManagerLayout";
 import ManagerDashboardPage from "./pages/manager/ManagerDashboardPage";
@@ -43,8 +45,26 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Login />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/manager" element={<ManagerLayout />}>
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth>
+                <RequireRole allowedRoles={["admin"]}>
+                  <AdminDashboard />
+                </RequireRole>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/manager"
+            element={
+              <RequireAuth>
+                <RequireRole allowedRoles={["manager", "admin"]}>
+                  <ManagerLayout />
+                </RequireRole>
+              </RequireAuth>
+            }
+          >
             <Route index element={<Navigate to="/manager/dashboard" replace />} />
             <Route path="dashboard" element={<ManagerDashboardPage />} />
             <Route path="sales" element={<ManagerSalesPage />} />
@@ -65,7 +85,16 @@ function App() {
             <Route path="reports/customers" element={<CustomerReportsPage />} />
             <Route path="settings" element={<ManagerSettingsPage />} />
           </Route>
-          <Route path="/cashier" element={<CashierLayout />}>
+          <Route
+            path="/cashier"
+            element={
+              <RequireAuth>
+                <RequireRole allowedRoles={["cashier"]}>
+                  <CashierLayout />
+                </RequireRole>
+              </RequireAuth>
+            }
+          >
             <Route index element={<CashierDashboardPage />} />
             <Route path="customers" element={<CashierCustomersPage />} />
             <Route path="customer/:customerId/orders" element={<CashierCustomerOrdersPage />} />
@@ -81,6 +110,7 @@ function App() {
             <Route path="view-orders" element={<ViewOrders />} />
             <Route path="payments" element={<PaymentPage />} />
           </Route>
+          <Route path="/access-denied" element={<AccessDenied />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

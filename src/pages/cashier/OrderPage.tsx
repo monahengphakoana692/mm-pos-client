@@ -63,7 +63,6 @@ export default function OrderPage() {
     const [expectedCompletion, setExpectedCompletion] = useState("");
 
     const [submitting, setSubmitting] = useState(false);
-    const [loading, setLoading] = useState(true);
 
     const searchInputRef = useRef<HTMLInputElement>(null);
     const customerSearchRef = useRef<HTMLInputElement>(null);
@@ -81,15 +80,12 @@ export default function OrderPage() {
 
     const loadProducts = async () => {
         try {
-            setLoading(true);
             const response = await api.get("/admin/models/products");
             if (response.data.success) {
                 setProducts(response.data.data);
             }
         } catch (err) {
             console.error("Load products error:", err);
-        } finally {
-            setLoading(false);
         }
     };
 

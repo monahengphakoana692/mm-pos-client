@@ -411,7 +411,7 @@ export default function PaymentPage() {
                                             key={order.orderId}
                                             type="button"
                                             className="m-card"
-                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle(selectedItem?.orderId === order.orderId) }}
+                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle((selectedItem as Order | null)?.orderId === order.orderId) }}
                                             onClick={() => handleSelectItem(order)}
                                         >
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
@@ -440,7 +440,7 @@ export default function PaymentPage() {
                                             key={layby.laybyId}
                                             type="button"
                                             className="m-card"
-                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle(selectedItem?.laybyId === layby.laybyId) }}
+                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle((selectedItem as Layby | null)?.laybyId === layby.laybyId) }}
                                             onClick={() => handleSelectItem(layby)}
                                         >
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>

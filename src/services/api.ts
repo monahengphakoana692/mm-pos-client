@@ -11,57 +11,33 @@ const api = axios.create({
   timeout: 15000, // 15 seconds timeout
 });
 
-// Request interceptor
+// Request interceptor: attach the auth token. Never log request bodies
+// (they may contain sensitive data such as customer details).
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("mm_pos_token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // Log request for debugging
-    console.log(`📤 ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
-    if (config.data) {
-      console.log("Request data:", config.data);
-    }
-    
     return config;
   },
   (error) => {
-    console.error("Request error:", error);
     return Promise.reject(error);
   }
 );
 
-// Response interceptor
+// Response interceptor: clear session state on 401 and route to login.
 api.interceptors.response.use(
-  (response) => {
-    console.log(`📥 ${response.status} ${response.config.url}`);
-    return response;
-  },
+  (response) => response,
   (error) => {
     if (error.response) {
-      // Server responded with error
-      console.error("Response error:", {
-        status: error.response.status,
-        data: error.response.data,
-        url: error.config?.url
-      });
-      
-      // Handle 401 Unauthorized
+      // Handle 401 Unauthorized - token invalid/expired
       if (error.response.status === 401) {
         localStorage.removeItem("mm_pos_token");
         localStorage.removeItem("mm_pos_user");
-        window.location.href = "/login";
+        window.location.href = "/";
       }
-    } else if (error.request) {
-      // No response received
-      console.error("No response:", error.request);
-    } else {
-      // Request setup error
-      console.error("Request error:", error.message);
     }
-    
     return Promise.reject(error);
   }
 );

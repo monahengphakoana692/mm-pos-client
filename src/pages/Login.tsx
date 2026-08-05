@@ -43,25 +43,10 @@ function Login() {
         setIsLoading(true);
 
         try {
-            console.log("Attempting login with:", { username: username.trim() });
-            
-            // Try multiple endpoints if needed
-            let response;
-            try {
-                response = await api.post("/auth/login", {
-                    username: username.trim(),
-                    password
-                });
-            } catch (firstError: any) {
-                console.log("First attempt failed, trying /login");
-                // Fallback to /login if /auth/login fails
-                response = await api.post("/login", {
-                    username: username.trim(),
-                    password
-                });
-            }
-
-            console.log("Login response:", response.data);
+            const response = await api.post("/auth/login", {
+                username: username.trim(),
+                password
+            });
 
             if (response.data.success) {
                 login({
@@ -72,7 +57,6 @@ function Login() {
                 setMessage("Login successful! Redirecting...");
 
                 const role = response.data.user.roleName.toLowerCase();
-                console.log("User role:", role);
 
                 // Small delay before redirect
                 setTimeout(() => {
@@ -88,17 +72,8 @@ function Login() {
                 setError(response.data.message || "Login failed.");
             }
         } catch (err: any) {
-            console.error("Login error details:", {
-                message: err.message,
-                response: err.response?.data,
-                status: err.response?.status,
-                config: err.config
-            });
-
             if (err.response?.status === 401) {
                 setError("Invalid username or password.");
-            } else if (err.response?.status === 404) {
-                setError("Login endpoint not found. Please check server configuration.");
             } else if (err.code === "ERR_NETWORK") {
                 setError("Cannot connect to server. Please check if backend is running.");
             } else {

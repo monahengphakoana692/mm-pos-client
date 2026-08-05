@@ -166,7 +166,6 @@ export default function ViewOrders() {
     };
 
     const getStatusOptions = (currentStatus: string) => {
-        const allStatuses = ["PENDING", "IN_PROGRESS", "READY", "DELIVERED", "CANCELLED"];
         // Don't allow changing from CANCELLED or DELIVERED
         if (currentStatus === "CANCELLED" || currentStatus === "DELIVERED") {
             return [];
