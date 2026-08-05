@@ -1,28 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Folder } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { categories as initialCategories, type Category } from "./mockData";
+import { type Category } from "./mockData";
+import { getCategories, createCategory, updateCategory, deleteCategory } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerCategories.css";
 
 type CategoryForm = {
   name: string;
   description: string;
-  status: "Active" | "Inactive";
 };
 
-const emptyForm: CategoryForm = { name: "", description: "", status: "Active" };
+const emptyForm: CategoryForm = { name: "", description: "" };
 
 export default function ManagerCategoriesPage() {
   const toast = useToast();
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<CategoryForm>(emptyForm);
   const [deleting, setDeleting] = useState<Category | null>(null);
+
+  useEffect(() => {
+    getCategories()
+      .then(setCategories)
+      .catch(() => setLoadError("Unable to load categories. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const openAdd = () => {
     setEditing(null);
@@ -32,39 +42,56 @@ export default function ManagerCategoriesPage() {
 
   const openEdit = (category: Category) => {
     setEditing(category);
-    setForm({ name: category.name, description: category.description, status: category.status });
+    setForm({ name: category.name, description: category.description });
     setFormOpen(true);
   };
 
-  const saveCategory = () => {
+  const saveCategory = async () => {
     if (!form.name.trim()) {
       toast.show("Category name is required.", "error");
       return;
     }
-    if (editing) {
-      setCategories((current) =>
-        current.map((category) => (category.id === editing.id ? { ...category, ...form } : category))
-      );
-      toast.show(`Category ${form.name} updated.`);
-    } else {
-      const newCategory: Category = {
-        id: `CAT-${String(categories.length + 1).padStart(4, "0")}`,
-        name: form.name,
-        description: form.description,
-        productCount: 0,
-        status: form.status
-      };
-      setCategories((current) => [...current, newCategory]);
-      toast.show(`Category ${form.name} created.`);
+    const name = form.name.trim();
+    const duplicate = categories.some(
+      (category) => category.name.toLowerCase() === name.toLowerCase() && category.id !== editing?.id
+    );
+    if (duplicate) {
+      toast.show(`A category named "${name}" already exists.`, "error");
+      return;
     }
-    setFormOpen(false);
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateCategory(editing.id, { categoryName: name, description: form.description.trim() });
+        toast.show(`Category ${form.name} updated.`);
+      } else {
+        await createCategory({ categoryName: name, description: form.description.trim() });
+        toast.show(`Category ${form.name} created.`);
+      }
+      setFormOpen(false);
+      const data = await getCategories();
+      setCategories(data);
+    } catch {
+      toast.show("Failed to save category. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleting) return;
-    setCategories((current) => current.filter((category) => category.id !== deleting.id));
-    toast.show(`Category ${deleting.name} deleted.`);
-    setDeleting(null);
+    setSaving(true);
+    try {
+      await deleteCategory(deleting.id);
+      toast.show(`Category ${deleting.name} deleted.`);
+      setDeleting(null);
+      const data = await getCategories();
+      setCategories(data);
+    } catch {
+      toast.show("Failed to delete category. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -80,6 +107,9 @@ export default function ManagerCategoriesPage() {
         }
       />
 
+      {loading && <div className="m-state">Loading categories...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+
       <div className="m-table-wrap">
         <div className="m-table-scroll">
           <table className="m-table">
@@ -92,35 +122,42 @@ export default function ManagerCategoriesPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {categories.map((category) => (
-                <tr key={category.id}>
-                  <td>
-                    <div className="m-user-cell">
-                      <span className="m-avatar category-avatar"><Folder size={15} /></span>
-                      <span className="m-user-cell-name">{category.name}</span>
-                    </div>
-                  </td>
-                  <td>{category.description}</td>
-                  <td>{category.productCount}</td>
-                  <td><ManagerStatusBadge status={category.status} /></td>
-                  <td className="m-table-actions">
-                    <div className="category-actions">
-                      <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(category)}>
-                        <Pencil size={16} />
-                      </button>
-                      <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(category)}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {categories.map((category) => (
+                  <tr key={category.id}>
+                    <td>
+                      <div className="m-user-cell">
+                        <span className="m-avatar category-avatar"><Folder size={15} /></span>
+                        <span className="m-user-cell-name">{category.name}</span>
+                      </div>
+                    </td>
+                    <td>{category.description}</td>
+                    <td>{category.productCount}</td>
+                    <td><ManagerStatusBadge status={category.status} /></td>
+                    <td className="m-table-actions">
+                      <div className="category-actions">
+                        <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(category)}>
+                          <Pencil size={16} />
+                        </button>
+                        <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(category)}>
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
+        {!loading && categories.length === 0 && (
+          <div className="m-empty-state">
+            <p>No categories found. Add your first category to get started.</p>
+          </div>
+        )}
         <div className="m-table-footer">
-          <span>{categories.length} categor(ies) shown</span>
+          <span>{loading ? "Loading..." : `${categories.length} categor(ies) shown`}</span>
         </div>
       </div>
 
@@ -131,7 +168,7 @@ export default function ManagerCategoriesPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveCategory}>
+              <button type="button" className="m-btn m-btn--primary" onClick={saveCategory} disabled={saving}>
                 {editing ? "Save Changes" : "Add Category"}
               </button>
             </>
@@ -145,13 +182,6 @@ export default function ManagerCategoriesPage() {
             <div className="m-field m-field--full">
               <label htmlFor="category-description">Description</label>
               <textarea id="category-description" className="m-textarea" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Short description" />
-            </div>
-            <div className="m-field m-field--full">
-              <label htmlFor="category-status">Status</label>
-              <select id="category-status" className="m-select-input" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as "Active" | "Inactive" })}>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
             </div>
           </div>
         </ManagerModal>

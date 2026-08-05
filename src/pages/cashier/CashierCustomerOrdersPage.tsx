@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import api from "../../services/api";
-import "./cashier.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerStatusBadge from "../manager/components/ManagerStatusBadge";
+import "../manager/css/ManagerShared.css";
 
 type Order = {
   saleId: number;
@@ -58,65 +61,84 @@ export default function CashierCustomerOrdersPage() {
   }, [customerId]);
 
   return (
-    <div className="customer-orders-page">
-      <div className="customer-orders-page__header">
-        <button className="back-button" onClick={() => navigate("/cashier/customers")}>
-          ← Back to Customers
-        </button>
-        {customer && (
-          <div>
-            <p className="header-overline">Cashier Console</p>
-            <h3>
-              Orders for {customer.firstName} {customer.lastName}
-            </h3>
-            <p className="customer-info">
-              📞 {customer.phone} {customer.email && `| 📧 ${customer.email}`}
-            </p>
-          </div>
-        )}
-      </div>
+    <div className="m-grid" style={{ maxWidth: 1024, margin: "0 auto" }}>
+      <ManagerPageHeader
+        title={
+          customer
+            ? `Orders for ${customer.firstName} ${customer.lastName}`
+            : "Customer Orders"
+        }
+        subtitle={
+          customer
+            ? `${customer.phone}${customer.email ? ` | ${customer.email}` : ""}`
+            : "Cashier Console"
+        }
+        actions={
+          <button
+            type="button"
+            className="m-btn m-btn--outline m-btn--sm"
+            onClick={() => navigate("/cashier/customers")}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to Customers
+          </button>
+        }
+      />
 
-      {loading && <div className="dashboard-module"><p>Loading orders...</p></div>}
-      {error && <div className="dashboard-module"><p className="form-message form-message--error">{error}</p></div>}
+      {loading && (
+        <div className="m-loading">
+          <div className="m-spinner" />
+          <p>Loading orders...</p>
+        </div>
+      )}
+      {error && (
+        <div className="m-card">
+          <p style={{ color: "#dc2626" }}>{error}</p>
+        </div>
+      )}
 
       {!loading && !error && orders.length === 0 && (
-        <div className="dashboard-module">
+        <div className="m-empty-state">
           <p>No orders found for this customer.</p>
         </div>
       )}
 
       {!loading && !error && orders.length > 0 && (
-        <div className="orders-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Invoice Number</th>
-                <th>Subtotal</th>
-                <th>Discount</th>
-                <th>Tax</th>
-                <th>Total</th>
-                <th>Status</th>
-                <th>Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order.saleId}>
-                  <td>{order.invoiceNumber}</td>
-                  <td>M{Number(order.subtotal).toFixed(2)}</td>
-                  <td>M{Number(order.discount).toFixed(2)}</td>
-                  <td>M{Number(order.tax).toFixed(2)}</td>
-                  <td><strong>M{Number(order.total).toFixed(2)}</strong></td>
-                  <td>
-                    <span className={`status-badge${order.paymentStatus === "PAID" ? " status-badge--paid" : order.paymentStatus === "PARTIAL" ? " status-badge--partial" : " status-badge--pending"}`}>
-                      {order.paymentStatus}
-                    </span>
-                  </td>
-                  <td>{new Date(order.saleDate).toLocaleDateString()}</td>
+        <div className="m-table-wrap">
+          <div className="m-table-scroll">
+            <table className="m-table">
+              <thead>
+                <tr>
+                  <th>Invoice Number</th>
+                  <th>Subtotal</th>
+                  <th>Discount</th>
+                  <th>Tax</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Date</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.saleId}>
+                    <td className="m-cell-strong">{order.invoiceNumber}</td>
+                    <td className="m-cell-money">M{Number(order.subtotal).toFixed(2)}</td>
+                    <td className="m-cell-money">M{Number(order.discount).toFixed(2)}</td>
+                    <td className="m-cell-money">M{Number(order.tax).toFixed(2)}</td>
+                    <td className="m-cell-money">M{Number(order.total).toFixed(2)}</td>
+                    <td>
+                      <ManagerStatusBadge status={order.paymentStatus} />
+                    </td>
+                    <td>{new Date(order.saleDate).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="m-table-footer">
+            <span>Customer orders</span>
+            <span>{orders.length} order{orders.length === 1 ? "" : "s"}</span>
+          </div>
         </div>
       )}
     </div>

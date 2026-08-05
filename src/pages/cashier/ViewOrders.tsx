@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye, RefreshCw, ArrowLeft, Package, TriangleAlert, CircleCheck } from "lucide-react";
 import api from "../../services/api";
-import "./css/ViewOrders.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerFilterBar from "../manager/components/ManagerFilterBar";
+import ManagerStatusBadge from "../manager/components/ManagerStatusBadge";
+import ManagerModal from "../manager/components/ManagerModal";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 type OrderItem = {
     orderItemId: number;
@@ -67,6 +73,7 @@ const statusOptions: StatusOption[] = [
 
 export default function ViewOrders() {
     const navigate = useNavigate();
+    const toast = useToast();
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -100,7 +107,7 @@ export default function ViewOrders() {
 
     const updateOrderStatus = async (orderId: number, newStatus: string) => {
         if (updating) return;
-        
+
         try {
             setUpdating(true);
             const response = await api.put(`/admin/orders/${orderId}/status`, {
@@ -115,13 +122,13 @@ export default function ViewOrders() {
                     closeModal();
                 }
                 // Show success message
-                alert(`Order status updated to ${newStatus}`);
+                toast.show(`Order status updated to ${newStatus}`);
             } else {
-                alert(response.data.message || "Failed to update order status.");
+                toast.show(response.data.message || "Failed to update order status.", "error");
             }
         } catch (err: any) {
             console.error("Update order status error:", err);
-            alert(err.response?.data?.message || "Unable to update order status.");
+            toast.show(err.response?.data?.message || "Unable to update order status.", "error");
         } finally {
             setUpdating(false);
         }
@@ -158,23 +165,6 @@ export default function ViewOrders() {
         });
     };
 
-    const getStatusBadgeClass = (status: string) => {
-        switch (status.toUpperCase()) {
-            case 'PENDING':
-                return 'status-badge pending';
-            case 'IN_PROGRESS':
-                return 'status-badge in-progress';
-            case 'READY':
-                return 'status-badge ready';
-            case 'DELIVERED':
-                return 'status-badge delivered';
-            case 'CANCELLED':
-                return 'status-badge cancelled';
-            default:
-                return 'status-badge';
-        }
-    };
-
     const getStatusOptions = (currentStatus: string) => {
         const allStatuses = ["PENDING", "IN_PROGRESS", "READY", "DELIVERED", "CANCELLED"];
         // Don't allow changing from CANCELLED or DELIVERED
@@ -196,7 +186,7 @@ export default function ViewOrders() {
         if (filter !== "ALL" && order.status !== filter) {
             return false;
         }
-        
+
         // Search filter
         if (searchTerm) {
             const search = searchTerm.toLowerCase();
@@ -204,59 +194,85 @@ export default function ViewOrders() {
             const orderNumber = order.orderNumber.toLowerCase();
             return customerName.includes(search) || orderNumber.includes(search);
         }
-        
+
         return true;
     });
 
+    const summary = [
+        { label: "Total Orders", value: String(orders.length), icon: Package },
+        { label: "Pending", value: String(orders.filter(o => o.status === "PENDING").length), icon: Package },
+        { label: "In Progress", value: String(orders.filter(o => o.status === "IN_PROGRESS").length), icon: Package },
+        { label: "Ready", value: String(orders.filter(o => o.status === "READY").length), icon: Package },
+        { label: "Delivered", value: String(orders.filter(o => o.status === "DELIVERED").length), icon: Package },
+        { label: "Cancelled", value: String(orders.filter(o => o.status === "CANCELLED").length), icon: Package },
+        { label: "Total Balance", value: formatCurrency(orders.reduce((sum, o) => sum + Number(o.balance), 0)), icon: Package }
+    ];
+
     return (
-        <div className="view-orders-page">
-            <div className="view-orders-container">
-                <div className="view-header">
-                    <div className="header-left">
-                        <button className="back-btn" onClick={goBack}>
-                            ← Back
+        <>
+            <ManagerPageHeader
+                title="Orders"
+                subtitle="Review all customer orders."
+                actions={
+                    <>
+                        <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={goBack}>
+                            <ArrowLeft size={16} />
+                            New Order
                         </button>
-                        <h2>Orders</h2>
-                    </div>
-                    <div className="header-right">
-                        <button className="refresh-btn" onClick={loadOrders}>
-                            🔄 Refresh
+                        <button type="button" className="m-btn m-btn--ghost m-btn--sm" onClick={loadOrders}>
+                            <RefreshCw size={16} />
+                            Refresh
                         </button>
-                    </div>
+                    </>
+                }
+            />
+
+            <ManagerFilterBar
+                search={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Search by customer or order number..."
+            >
+                <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" className="m-select">
+                    {statusOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            </ManagerFilterBar>
+
+            {!loading && orders.length > 0 && (
+                <div className="m-grid m-grid--stats">
+                    {summary.map((card) => (
+                        <article className="m-stat-card m-stat-card--accent m-stat-card--blue" key={card.label}>
+                            <div className="m-stat-top">
+                                <span className="m-stat-label">{card.label}</span>
+                                <span className="m-stat-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                                    <card.icon size={20} />
+                                </span>
+                            </div>
+                            <div className="m-stat-value">{card.value}</div>
+                        </article>
+                    ))}
                 </div>
+            )}
 
-                {/* Filters */}
-                <div className="filters-section">
-                    <div className="filter-group">
-                        <label>Status:</label>
-                        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-                            {statusOptions.map(option => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="filter-group">
-                        <label>Search:</label>
-                        <input
-                            type="text"
-                            placeholder="Search by customer or order number..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
+            {loading && (
+                <div className="m-loading">
+                    <span className="m-spinner" />
+                    <p>Loading orders...</p>
                 </div>
+            )}
+            {error && (
+                <div className="m-empty-state">
+                    <p>{error}</p>
+                </div>
+            )}
 
-                {error && <div className="error-message">{error}</div>}
-
-                {loading ? (
-                    <div className="loading-state">
-                        <p>Loading orders...</p>
-                    </div>
-                ) : (
-                    <div className="orders-table-container">
-                        <table className="orders-table">
+            {!loading && !error && (
+                <div className="m-table-wrap">
+                    <div className="m-table-scroll">
+                        <table className="m-table">
                             <thead>
                                 <tr>
                                     <th>Order #</th>
@@ -273,232 +289,142 @@ export default function ViewOrders() {
                                 {filteredOrders.length > 0 ? (
                                     filteredOrders.map(order => (
                                         <tr key={order.orderId}>
-                                            <td className="order-cell">
-                                                <strong>{order.orderNumber}</strong>
-                                            </td>
+                                            <td className="m-cell-strong">{order.orderNumber}</td>
                                             <td>
-                                                {order.customer.firstName} {order.customer.lastName}
-                                                <br />
-                                                <small>{order.customer.phone}</small>
+                                                <div className="m-user-cell">
+                                                    <span className="m-avatar">
+                                                        {(order.customer.firstName.charAt(0) + order.customer.lastName.charAt(0)).toUpperCase()}
+                                                    </span>
+                                                    <div>
+                                                        <span className="m-user-cell-name">
+                                                            {order.customer.firstName} {order.customer.lastName}
+                                                        </span>
+                                                        <div className="m-cell-muted">{order.customer.phone}</div>
+                                                    </div>
+                                                </div>
                                             </td>
-                                            <td>{formatCurrency(order.total)}</td>
-                                            <td>{formatCurrency(order.deposit)}</td>
-                                            <td className="balance-cell">
-                                                {formatCurrency(order.balance)}
-                                            </td>
+                                            <td className="m-cell-money">{formatCurrency(order.total)}</td>
+                                            <td className="m-cell-money">{formatCurrency(order.deposit)}</td>
+                                            <td className="m-cell-money">{formatCurrency(order.balance)}</td>
                                             <td>
-                                                <span className={getStatusBadgeClass(order.status)}>
-                                                    {order.status.replace('_', ' ')}
-                                                </span>
+                                                <ManagerStatusBadge status={order.status} />
                                             </td>
-                                            <td>{formatDate(order.createdAt)}</td>
-                                            <td>
-                                                <button 
-                                                    className="view-details-btn"
+                                            <td className="m-cell-muted">{formatDate(order.createdAt)}</td>
+                                            <td className="m-table-actions">
+                                                <button
+                                                    type="button"
+                                                    className="m-icon-btn"
+                                                    title="View Details"
+                                                    aria-label={`View details for order ${order.orderNumber}`}
                                                     onClick={() => viewOrderDetails(order)}
                                                 >
-                                                    View
+                                                    <Eye size={16} />
                                                 </button>
                                             </td>
                                         </tr>
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan={8} className="empty-state">
-                                            <p>No orders found.</p>
-                                            <p className="empty-subtext">
-                                                {orders.length === 0 
-                                                    ? "Start by creating your first order."
-                                                    : "No orders match your current filters."}
-                                            </p>
+                                        <td colSpan={8} className="m-empty-state">
+                                            <p>{orders.length === 0 ? "No orders found. Start by creating your first order." : "No orders match your current filters."}</p>
                                         </td>
                                     </tr>
                                 )}
                             </tbody>
                         </table>
                     </div>
-                )}
-
-                {/* Summary Stats */}
-                {!loading && orders.length > 0 && (
-                    <div className="summary-stats">
-                        <div className="stat-item">
-                            <span className="stat-label">Total Orders:</span>
-                            <span className="stat-value">{orders.length}</span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Pending:</span>
-                            <span className="stat-value pending-count">
-                                {orders.filter(o => o.status === "PENDING").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">In Progress:</span>
-                            <span className="stat-value in-progress-count">
-                                {orders.filter(o => o.status === "IN_PROGRESS").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Ready:</span>
-                            <span className="stat-value ready-count">
-                                {orders.filter(o => o.status === "READY").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Delivered:</span>
-                            <span className="stat-value delivered-count">
-                                {orders.filter(o => o.status === "DELIVERED").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Cancelled:</span>
-                            <span className="stat-value cancelled-count">
-                                {orders.filter(o => o.status === "CANCELLED").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Total Balance:</span>
-                            <span className="stat-value">
-                                {formatCurrency(orders.reduce((sum, o) => sum + Number(o.balance), 0))}
-                            </span>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* Modal for Order Details */}
-            {showModal && selectedOrder && (
-                <div className="modal-overlay" onClick={closeModal}>
-                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h3>Order Details</h3>
-                            <button className="modal-close-btn" onClick={closeModal}>✕</button>
-                        </div>
-                        
-                        <div className="modal-body">
-                            <div className="detail-grid">
-                                <div className="detail-item">
-                                    <label>Order Number:</label>
-                                    <span>{selectedOrder.orderNumber}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Customer:</label>
-                                    <span>
-                                        {selectedOrder.customer.firstName} {selectedOrder.customer.lastName}
-                                    </span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Phone:</label>
-                                    <span>{selectedOrder.customer.phone}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Status:</label>
-                                    <span className={getStatusBadgeClass(selectedOrder.status)}>
-                                        {selectedOrder.status.replace('_', ' ')}
-                                    </span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Expected Completion:</label>
-                                    <span>
-                                        {selectedOrder.expectedCompletion 
-                                            ? formatDate(selectedOrder.expectedCompletion)
-                                            : "Not set"}
-                                    </span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Created:</label>
-                                    <span>{formatDate(selectedOrder.createdAt)}</span>
-                                </div>
-                            </div>
-
-                            <div className="detail-totals">
-                                <div className="detail-total-item">
-                                    <label>Total:</label>
-                                    <span>{formatCurrency(selectedOrder.total)}</span>
-                                </div>
-                                <div className="detail-total-item">
-                                    <label>Deposit:</label>
-                                    <span>{formatCurrency(selectedOrder.deposit)}</span>
-                                </div>
-                                <div className="detail-total-item balance">
-                                    <label>Balance:</label>
-                                    <span>{formatCurrency(selectedOrder.balance)}</span>
-                                </div>
-                            </div>
-
-                            {selectedOrder.notes && (
-                                <div className="detail-notes">
-                                    <label>Notes:</label>
-                                    <p>{selectedOrder.notes}</p>
-                                </div>
-                            )}
-
-                            <div className="detail-items">
-                                <h4>Items</h4>
-                                <table className="detail-items-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Product</th>
-                                            <th>Qty</th>
-                                            <th>Unit Price</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {selectedOrder.items.map(item => (
-                                            <tr key={item.orderItemId}>
-                                                <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
-                                                <td>{item.quantity}</td>
-                                                <td>{formatCurrency(item.unitPrice)}</td>
-                                                <td>{formatCurrency(item.total)}</td>
-                                            </tr>
-                                        ))}
-                                        {selectedOrder.items.length === 0 && (
-                                            <tr>
-                                                <td colSpan={4} className="empty-state">No items found</td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {/* Status Update Section */}
-                            {getStatusOptions(selectedOrder.status).length > 0 && (
-                                <div className="status-update-section">
-                                    <h4>Update Status</h4>
-                                    <div className="status-buttons">
-                                        {getStatusOptions(selectedOrder.status).map(status => {
-                                            const option = statusOptions.find(s => s.value === status);
-                                            return (
-                                                <button
-                                                    key={status}
-                                                    className={`status-update-btn status-${status.toLowerCase()}`}
-                                                    onClick={() => updateOrderStatus(selectedOrder.orderId, status)}
-                                                    disabled={updating}
-                                                >
-                                                    {option?.label || status}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            )}
-
-                            {selectedOrder.status === "CANCELLED" && (
-                                <div className="status-note cancelled">
-                                    <p>⚠️ This order has been cancelled. Inventory has been restored.</p>
-                                </div>
-                            )}
-
-                            {selectedOrder.status === "DELIVERED" && (
-                                <div className="status-note delivered">
-                                    <p>✅ This order has been delivered.</p>
-                                </div>
-                            )}
-                        </div>
+                    <div className="m-table-footer">
+                        <span>{filteredOrders.length} order(s) shown</span>
                     </div>
                 </div>
             )}
-        </div>
+
+            {/* Modal for Order Details */}
+            {showModal && selectedOrder && (
+                <ManagerModal
+                    title={`Order Details — ${selectedOrder.orderNumber}`}
+                    onClose={closeModal}
+                    size="lg"
+                    footer={<button type="button" className="m-btn m-btn--primary" onClick={closeModal}>Close</button>}
+                >
+                    <div className="m-info-grid">
+                        <div className="m-info-item"><span>Order Number</span><strong>{selectedOrder.orderNumber}</strong></div>
+                        <div className="m-info-item"><span>Customer</span><strong>{selectedOrder.customer.firstName} {selectedOrder.customer.lastName}</strong></div>
+                        <div className="m-info-item"><span>Phone</span><strong>{selectedOrder.customer.phone}</strong></div>
+                        <div className="m-info-item"><span>Status</span><strong><ManagerStatusBadge status={selectedOrder.status} /></strong></div>
+                        <div className="m-info-item"><span>Expected Completion</span><strong>{selectedOrder.expectedCompletion ? formatDate(selectedOrder.expectedCompletion) : "Not set"}</strong></div>
+                        <div className="m-info-item"><span>Created</span><strong>{formatDate(selectedOrder.createdAt)}</strong></div>
+                        <div className="m-info-item"><span>Total</span><strong>{formatCurrency(selectedOrder.total)}</strong></div>
+                        <div className="m-info-item"><span>Deposit</span><strong>{formatCurrency(selectedOrder.deposit)}</strong></div>
+                        <div className="m-info-item"><span>Balance</span><strong>{formatCurrency(selectedOrder.balance)}</strong></div>
+                        <div className="m-info-item m-info-item--full"><span>Notes</span><strong>{selectedOrder.notes || "-"}</strong></div>
+                    </div>
+
+                    <h4 className="m-subsection-title">Items</h4>
+                    <div className="m-table-scroll">
+                        <table className="m-table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Qty</th>
+                                    <th>Unit Price</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {selectedOrder.items.map(item => (
+                                    <tr key={item.orderItemId}>
+                                        <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
+                                        <td>{item.quantity}</td>
+                                        <td className="m-cell-money">{formatCurrency(item.unitPrice)}</td>
+                                        <td className="m-cell-money">{formatCurrency(item.total)}</td>
+                                    </tr>
+                                ))}
+                                {selectedOrder.items.length === 0 && (
+                                    <tr>
+                                        <td colSpan={4} className="m-empty-state"><p>No items found</p></td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Status Update Section */}
+                    {getStatusOptions(selectedOrder.status).length > 0 && (
+                        <>
+                            <h4 className="m-subsection-title">Update Status</h4>
+                            <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+                                {getStatusOptions(selectedOrder.status).map(status => {
+                                    const option = statusOptions.find(s => s.value === status);
+                                    return (
+                                        <button
+                                            key={status}
+                                            type="button"
+                                            className="m-btn m-btn--outline m-btn--sm"
+                                            onClick={() => updateOrderStatus(selectedOrder.orderId, status)}
+                                            disabled={updating}
+                                        >
+                                            {option?.label || status}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
+                    )}
+
+                    {selectedOrder.status === "CANCELLED" && (
+                        <p className="m-note" style={{ marginTop: "1rem" }}>
+                            <TriangleAlert size={16} /> This order has been cancelled. Inventory has been restored.
+                        </p>
+                    )}
+
+                    {selectedOrder.status === "DELIVERED" && (
+                        <p className="m-note" style={{ marginTop: "1rem" }}>
+                            <CircleCheck size={16} /> This order has been delivered.
+                        </p>
+                    )}
+                </ManagerModal>
+            )}
+        </>
     );
 }

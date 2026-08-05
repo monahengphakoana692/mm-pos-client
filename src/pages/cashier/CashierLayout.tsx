@@ -1,111 +1,211 @@
-import { Outlet, NavLink } from "react-router-dom";
+import { useState } from "react";
+import { useLocation, NavLink, Outlet } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Receipt,
+  ShoppingCart,
+  Package,
+  Wallet,
+  Users,
+  UserPlus,
+  Boxes,
+  Folder,
+  PlusCircle,
+  PackagePlus,
+  LogOut,
+  Menu,
+  ChevronLeft,
+  ChevronRight,
+  type LucideIcon
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import "../../layouts/Dashboard.css";
-import "./cashier.css";
+import { ToastProvider } from "../manager/components/ToastContext";
+import "../manager/css/ManagerLayout.css";
+import "../manager/css/ManagerShared.css";
+
+type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+};
+
+type NavSection = {
+  title: string;
+  items: NavItem[];
+};
+
+const navSections: NavSection[] = [
+  {
+    title: "Main",
+    items: [{ to: "/cashier/", label: "Dashboard", icon: LayoutDashboard }]
+  },
+  {
+    title: "Sales",
+    items: [
+      { to: "/cashier/capture-sales", label: "Capture Sales", icon: Receipt },
+      { to: "/cashier/orders", label: "New Order", icon: ShoppingCart },
+      { to: "/cashier/view-orders", label: "View Orders", icon: Package },
+      { to: "/cashier/payments", label: "Payments", icon: Wallet }
+    ]
+  },
+  {
+    title: "Customers",
+    items: [
+      { to: "/cashier/customers", label: "View Customers", icon: Users },
+      { to: "/cashier/register-customer", label: "Register Customer", icon: UserPlus }
+    ]
+  },
+  {
+    title: "Laybys",
+    items: [
+      { to: "/cashier/layby", label: "New Layby", icon: PackagePlus },
+      { to: "/cashier/view-laybys", label: "View Laybys", icon: Package }
+    ]
+  },
+  {
+    title: "Inventory",
+    items: [
+      { to: "/cashier/view-categories", label: "View Categories", icon: Folder },
+      { to: "/cashier/add-category", label: "Add Category", icon: PlusCircle },
+      { to: "/cashier/add-product", label: "Add Product", icon: Boxes }
+    ]
+  }
+];
+
+const headerByPath: Record<string, { title: string; subtitle: string }> = {
+  "/cashier/": { title: "Dashboard", subtitle: "Real-time overview of today's register activity." },
+  "/cashier/capture-sales": { title: "Capture Sales", subtitle: "Process a new sale at the register." },
+  "/cashier/orders": { title: "New Order", subtitle: "Create a customer order." },
+  "/cashier/view-orders": { title: "View Orders", subtitle: "Review all customer orders." },
+  "/cashier/payments": { title: "Payments", subtitle: "Record and review payments." },
+  "/cashier/customers": { title: "Customers", subtitle: "Browse the customer directory." },
+  "/cashier/register-customer": { title: "Register Customer", subtitle: "Add a new customer record." },
+  "/cashier/layby": { title: "New Layby", subtitle: "Create a layby agreement." },
+  "/cashier/view-laybys": { title: "View Laybys", subtitle: "Monitor all layby agreements." },
+  "/cashier/view-categories": { title: "Categories", subtitle: "Browse product categories." },
+  "/cashier/add-category": { title: "Add Category", subtitle: "Create a new product category." },
+  "/cashier/add-product": { title: "Add Product", subtitle: "Add a new product to the catalogue." }
+};
+
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
 
 export default function CashierLayout() {
+  const location = useLocation();
   const { user, logout } = useAuth();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const header = headerByPath[location.pathname] ?? {
+    title: "Cashier Console",
+    subtitle: "Register operations for the MM POS business."
+  };
+
+  const displayName = user?.username || "Cashier";
+  const displayRole = user?.roleName || "Cashier";
+
+  const handleLogout = () => {
+    setMobileOpen(false);
+    logout();
+  };
 
   return (
-    <div className="dashboard-shell">
-      <aside className="dashboard-sidebar">
-        <div className="sidebar-brand">
-          <div className="sidebar-logo">M&amp;M</div>
-          <div>
-            <h2>M&amp;M HOME</h2>
-            <span>Collection Management</span>
+    <div className={`manager-shell${collapsed ? " is-collapsed" : ""}`}>
+      <aside className={`manager-sidebar${collapsed ? " is-collapsed" : ""}${mobileOpen ? " is-open" : ""}`}>
+        <div className="manager-brand">
+          <div className="manager-brand-logo">M&amp;M</div>
+          <div className="manager-brand-text">
+            <h2>MM POS</h2>
+            <span>Cashier Console</span>
           </div>
         </div>
 
-        <nav className="sidebar-nav">
-          <NavLink
-            to="/cashier/"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-            Dashboard
-          </NavLink>
-          <NavLink
-            to="/cashier/customers"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-            View Customers
-          </NavLink>
-          <NavLink
-            to="/cashier/register-customer"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-            Register Customer
-          </NavLink>
-                              <NavLink
-            to="/cashier/add-category"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-           Add Category
-          </NavLink>
-
-           <NavLink
-            to="/cashier/add-product"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-           Add Product
-          </NavLink>
-
-          <NavLink
-            to="/cashier/capture-sales"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-           Capture Sales
-          </NavLink>
-                    <NavLink
-            to="/cashier/layby"
-            className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-          Layby
-          </NavLink>
-
-          <NavLink
-              to="/cashier/orders"
-              className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-              Orders
-          </NavLink>
-
-          <NavLink
-              to="/cashier/payments"
-              className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
-          >
-              Payments
-          </NavLink>
-          
+        <nav className="manager-nav">
+          {navSections.map((section) => (
+            <div className="manager-nav-section" key={section.title}>
+              <span className="manager-nav-title">{section.title}</span>
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === "/cashier/"}
+                  className={({ isActive }) => `manager-nav-link${isActive ? " active" : ""}`}
+                  onClick={() => setMobileOpen(false)}
+                  title={collapsed ? item.label : undefined}
+                >
+                  <item.icon size={18} />
+                  <span className="manager-nav-label">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </nav>
+
+        <div className="manager-sidebar-bottom">
+          <div className="manager-profile">
+            <div className="manager-profile-avatar">{initials(displayName)}</div>
+            <div className="manager-user-info">
+              <div className="manager-user-name">{displayName}</div>
+              <div className="manager-user-role">{displayRole}</div>
+            </div>
+          </div>
+          <button type="button" className="manager-logout" onClick={handleLogout}>
+            <LogOut size={16} />
+            <span className="manager-logout-label">Logout</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="manager-sidebar-toggle"
+          onClick={() => setCollapsed((current) => !current)}
+          aria-label="Toggle sidebar"
+        >
+          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+        </button>
       </aside>
 
-      <div className="dashboard-main">
-        <header className="dashboard-header">
-          <div>
-            <p className="header-overline">Cashier Console</p>
-            <h1>Operational summary</h1>
-            <p className="header-text">Monitor transactions, payments, and daily metrics.</p>
+      {mobileOpen && <button type="button" className="manager-overlay" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />}
+
+      <div className="manager-main">
+        <header className="manager-header">
+          <div className="manager-header-left">
+            <button
+              type="button"
+              className="manager-mobile-toggle"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={20} />
+            </button>
+            <div>
+              <div className="manager-header-title">{header.title}</div>
+              <div className="manager-header-subtitle">{header.subtitle}</div>
+            </div>
           </div>
-          <div className="header-status header-profile">
-            <div className="profile-badge">
-              <div className="profile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.418 0-8 1.79-8 4v2h16v-2c0-2.21-3.582-4-8-4Z" />
-                </svg>
-              </div>
+
+          <div className="manager-header-right">
+            <div className="manager-header-profile">
+              <div className="manager-profile-avatar">{initials(displayName)}</div>
               <div>
-                <div className="profile-name">{user?.username || "Cashier"}</div>
-                <div className="profile-role">{user?.roleName || "Cashier"}</div>
+                <div className="manager-header-profile-name">{displayName}</div>
+                <div className="manager-header-profile-role">{displayRole}</div>
               </div>
             </div>
-            <button className="profile-logout" onClick={() => logout()}>Logout</button>
           </div>
         </header>
 
-        <section className="dashboard-content">
-          <Outlet />
-        </section>
+        <main className="manager-content">
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
+        </main>
       </div>
     </div>
   );

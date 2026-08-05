@@ -1,7 +1,11 @@
 import { useState } from "react";
-import "./css/CustomerRegistration.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 export default function CustomerRegistration() {
+  const toast = useToast();
+
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -37,12 +41,12 @@ const handleSave = async (e: React.FormEvent) => {
     const result = await response.json();
 
     if (!response.ok) {
-      alert(result.message || "Failed to register customer.");
+      toast.show(result.message || "Failed to register customer.", "error");
       console.error(result);
       return;
     }
 
-    alert(result.message);
+    toast.show(result.message || "Customer registered successfully.");
 
     setFormData({
       firstName: "",
@@ -54,7 +58,7 @@ const handleSave = async (e: React.FormEvent) => {
 
   } catch (error) {
     console.error(error);
-    alert("Unable to connect to the server.");
+    toast.show("Unable to connect to the server.", "error");
   }
 };
   const handleClear = () => {
@@ -68,70 +72,75 @@ const handleSave = async (e: React.FormEvent) => {
   };
 
   return (
-    <div className="cashier-page">
-      <div className="cashier-card">
-        <div className="cashier-card-header">
-          <h2>Customer Registration</h2>
-          <p>Register a new customer into the POS system.</p>
-        </div>
+    <>
+      <ManagerPageHeader
+        title="Register Customer"
+        subtitle="Register a new customer into the POS system."
+      />
 
-        <form onSubmit={handleSave} className="customer-form">
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>First Name *</label>
-              <input
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleChange}
-                placeholder="Enter first name"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Last Name *</label>
-              <input
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleChange}
-                placeholder="Enter last name"
-                required
-              />
-            </div>
+      <div className="m-card">
+        <form onSubmit={handleSave} className="m-form-grid">
+          <div className="m-field">
+            <label htmlFor="firstName">First Name *</label>
+            <input
+              id="firstName"
+              type="text"
+              name="firstName"
+              className="m-input"
+              value={formData.firstName}
+              onChange={handleChange}
+              placeholder="Enter first name"
+              required
+            />
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Phone Number *</label>
-              <input
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                placeholder="58001234"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Email Address</label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="customer@email.com"
-              />
-            </div>
+          <div className="m-field">
+            <label htmlFor="lastName">Last Name *</label>
+            <input
+              id="lastName"
+              type="text"
+              name="lastName"
+              className="m-input"
+              value={formData.lastName}
+              onChange={handleChange}
+              placeholder="Enter last name"
+              required
+            />
           </div>
 
-          <div className="form-group">
-            <label>Address</label>
+          <div className="m-field">
+            <label htmlFor="phone">Phone Number *</label>
+            <input
+              id="phone"
+              type="tel"
+              name="phone"
+              className="m-input"
+              value={formData.phone}
+              onChange={handleChange}
+              placeholder="58001234"
+              required
+            />
+          </div>
+
+          <div className="m-field">
+            <label htmlFor="email">Email Address</label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              className="m-input"
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="customer@email.com"
+            />
+          </div>
+
+          <div className="m-field m-field--full">
+            <label htmlFor="address">Address</label>
             <textarea
+              id="address"
               name="address"
+              className="m-textarea"
               rows={4}
               value={formData.address}
               onChange={handleChange}
@@ -139,10 +148,10 @@ const handleSave = async (e: React.FormEvent) => {
             />
           </div>
 
-          <div className="form-buttons">
+          <div className="m-field m-field--full" style={{ display: "flex", gap: "0.6rem", justifyContent: "flex-end" }}>
             <button
               type="button"
-              className="secondary-btn"
+              className="m-btn m-btn--outline"
               onClick={handleClear}
             >
               Clear
@@ -150,14 +159,13 @@ const handleSave = async (e: React.FormEvent) => {
 
             <button
               type="submit"
-              className="primary-btn"
+              className="m-btn m-btn--primary"
             >
               Save Customer
             </button>
           </div>
-
         </form>
       </div>
-    </div>
+    </>
   );
 }

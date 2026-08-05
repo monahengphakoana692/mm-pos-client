@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, Monitor, Boxes, Package, Palette } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import { useToast } from "./components/ToastContext";
+import { getSettings, saveSetting } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerSettings.css";
 
@@ -18,6 +19,7 @@ const tabs: { key: TabKey; label: string; icon: typeof Building2 }[] = [
 export default function ManagerSettingsPage() {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<TabKey>("business");
+  const [saving, setSaving] = useState(false);
 
   const [business, setBusiness] = useState({
     businessName: "M&M Home",
@@ -50,8 +52,85 @@ export default function ManagerSettingsPage() {
     timeFormat: "24-hour"
   });
 
-  const saveTab = (label: string) => {
-    toast.show(`${label} saved. Backend integration will follow.`);
+  useEffect(() => {
+    getSettings()
+      .then((settings) => {
+        setBusiness((current) => ({
+          ...current,
+          businessName: settings["business.name"] ?? current.businessName,
+          address: settings["business.address"] ?? current.address,
+          phone: settings["business.phone"] ?? current.phone,
+          email: settings["business.email"] ?? current.email,
+          taxNumber: settings["business.taxNumber"] ?? current.taxNumber
+        }));
+        setPos((current) => ({
+          ...current,
+          currency: settings["pos.currency"] ?? current.currency,
+          taxRate: settings["pos.taxRate"] ?? current.taxRate,
+          invoicePrefix: settings["pos.invoicePrefix"] ?? current.invoicePrefix,
+          receiptFooter: settings["pos.receiptFooter"] ?? current.receiptFooter
+        }));
+        setInventory((current) => ({
+          ...current,
+          lowStockThreshold: settings["inventory.lowStockThreshold"] ?? current.lowStockThreshold,
+          allowNegativeStock: settings["inventory.allowNegativeStock"] === "true" ? true : settings["inventory.allowNegativeStock"] === "false" ? false : current.allowNegativeStock
+        }));
+        setLayby((current) => ({
+          ...current,
+          defaultDuration: settings["layby.defaultDuration"] ?? current.defaultDuration,
+          minimumDeposit: settings["layby.minimumDeposit"] ?? current.minimumDeposit,
+          allowCancellation: settings["layby.allowCancellation"] === "true" ? true : settings["layby.allowCancellation"] === "false" ? false : current.allowCancellation
+        }));
+        setSystem((current) => ({
+          ...current,
+          dateFormat: settings["system.dateFormat"] ?? current.dateFormat,
+          timeFormat: settings["system.timeFormat"] ?? current.timeFormat
+        }));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const saveTab = async (label: string) => {
+    setSaving(true);
+    try {
+      if (activeTab === "business") {
+        await Promise.all([
+          saveSetting("business.name", business.businessName),
+          saveSetting("business.address", business.address),
+          saveSetting("business.phone", business.phone),
+          saveSetting("business.email", business.email),
+          saveSetting("business.taxNumber", business.taxNumber)
+        ]);
+      } else if (activeTab === "pos") {
+        await Promise.all([
+          saveSetting("pos.currency", pos.currency),
+          saveSetting("pos.taxRate", pos.taxRate),
+          saveSetting("pos.invoicePrefix", pos.invoicePrefix),
+          saveSetting("pos.receiptFooter", pos.receiptFooter)
+        ]);
+      } else if (activeTab === "inventory") {
+        await Promise.all([
+          saveSetting("inventory.lowStockThreshold", inventory.lowStockThreshold),
+          saveSetting("inventory.allowNegativeStock", String(inventory.allowNegativeStock))
+        ]);
+      } else if (activeTab === "layby") {
+        await Promise.all([
+          saveSetting("layby.defaultDuration", layby.defaultDuration),
+          saveSetting("layby.minimumDeposit", layby.minimumDeposit),
+          saveSetting("layby.allowCancellation", String(layby.allowCancellation))
+        ]);
+      } else {
+        await Promise.all([
+          saveSetting("system.dateFormat", system.dateFormat),
+          saveSetting("system.timeFormat", system.timeFormat)
+        ]);
+      }
+      toast.show(`${label} saved.`);
+    } catch {
+      toast.show(`Failed to save ${label}. Please try again.`, "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -104,7 +183,7 @@ export default function ManagerSettingsPage() {
             </div>
           </div>
           <div className="settings-actions">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Business information")}>Save Changes</button>
+            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Business information")} disabled={saving}>Save Changes</button>
           </div>
         </div>
       )}
@@ -136,7 +215,7 @@ export default function ManagerSettingsPage() {
             </div>
           </div>
           <div className="settings-actions">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("POS settings")}>Save Changes</button>
+            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("POS settings")} disabled={saving}>Save Changes</button>
           </div>
         </div>
       )}
@@ -157,7 +236,7 @@ export default function ManagerSettingsPage() {
             </label>
           </div>
           <div className="settings-actions">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Inventory settings")}>Save Changes</button>
+            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Inventory settings")} disabled={saving}>Save Changes</button>
           </div>
         </div>
       )}
@@ -181,7 +260,7 @@ export default function ManagerSettingsPage() {
             </label>
           </div>
           <div className="settings-actions">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Layby settings")}>Save Changes</button>
+            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("Layby settings")} disabled={saving}>Save Changes</button>
           </div>
         </div>
       )}
@@ -208,7 +287,7 @@ export default function ManagerSettingsPage() {
             </div>
           </div>
           <div className="settings-actions">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("System preferences")}>Save Changes</button>
+            <button type="button" className="m-btn m-btn--primary" onClick={() => saveTab("System preferences")} disabled={saving}>Save Changes</button>
           </div>
         </div>
       )}

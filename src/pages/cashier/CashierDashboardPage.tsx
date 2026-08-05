@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { Users, ShoppingCart, Package, Wallet, Receipt, type LucideIcon } from "lucide-react";
 import api from "../../services/api";
-import "./cashier.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import "../manager/css/ManagerShared.css";
+import "../manager/css/ManagerDashboard.css";
 
 type SummaryMetric = {
   key: string;
   label: string;
   value: number | string;
-  icon: string;
-  accent: string;
+  icon: LucideIcon;
+  accentClass: string;
   description: string;
 };
 
@@ -66,88 +69,103 @@ export default function CashierDashboardPage() {
         key: "customers",
         label: "Customers",
         value: summary.data.customers,
-        icon: "👥",
-        accent: "#2563eb",
+        icon: Users,
+        accentClass: "m-stat-card--blue",
         description: "Active customers in the selected period"
       },
       {
         key: "orders",
         label: "Orders",
         value: summary.data.orders,
-        icon: "🧾",
-        accent: "#f59e0b",
+        icon: ShoppingCart,
+        accentClass: "m-stat-card--amber",
         description: "Completed orders in the selected period"
       },
       {
         key: "laybys",
         label: "Laybys",
         value: summary.data.laybys,
-        icon: "📦",
-        accent: "#10b981",
+        icon: Package,
+        accentClass: "m-stat-card--emerald",
         description: "Active and completed laybys"
       },
       {
         key: "payments",
         label: "Payments",
         value: summary.data.payments,
-        icon: "💳",
-        accent: "#8b5cf6",
+        icon: Wallet,
+        accentClass: "m-stat-card--violet",
         description: "Payments received in the selected period"
       },
       {
         key: "sales",
         label: "Sales",
         value: summary.data.sales,
-        icon: "🛒",
-        accent: "#ef4444",
+        icon: Receipt,
+        accentClass: "m-stat-card--red",
         description: "Sales recorded in the selected period"
       }
     ];
   }, [summary]);
 
   return (
-    <div className="cashier-dashboard">
-      <div className="cashier-dashboard__header">
-        <div>
-          <p className="header-overline">Cashier workspace</p>
-          <h3>Operational summary</h3>
+    <>
+      <ManagerPageHeader
+        title="Operational Summary"
+        subtitle="Real-time overview of register transactions, payments and daily metrics."
+        actions={
+          <label className="m-select" style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+            View
+            <select
+              value={range}
+              onChange={(event) => setRange(event.target.value as RangeOption)}
+              style={{ border: "none", background: "transparent", outline: "none", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}
+            >
+              <option value="month">This month</option>
+              <option value="week">This week</option>
+              <option value="day">Today</option>
+              <option value="year">This year</option>
+            </select>
+          </label>
+        }
+      />
+
+      {loading && (
+        <div className="m-loading">
+          <span className="m-spinner" />
+          <p>Loading summary...</p>
         </div>
-        <label className="range-select">
-          <span>View</span>
-          <select value={range} onChange={(event) => setRange(event.target.value as RangeOption)}>
-            <option value="month">Month</option>
-            <option value="week">Week</option>
-            <option value="day">Day</option>
-            <option value="year">Year</option>
-          </select>
-        </label>
-      </div>
-
-      {loading && <div className="dashboard-module"><p>Loading summary...</p></div>}
-      {error && <div className="dashboard-module"><p className="form-message form-message--error">{error}</p></div>}
-
-      {!loading && !error && summary?.success && (
-        <div className="summary-grid">
-          {metrics.map((metric) => (
-            <article key={metric.key} className="summary-card">
-              <div className="summary-card__icon" style={{ backgroundColor: `${metric.accent}18`, color: metric.accent }}>
-                <span>{metric.icon}</span>
-              </div>
-              <div>
-                <p className="summary-card__label">{metric.label}</p>
-                <h2>{metric.value}</h2>
-                <p className="summary-card__description">{metric.description}</p>
-              </div>
-            </article>
-          ))}
+      )}
+      {error && (
+        <div className="m-empty-state">
+          <p>{error}</p>
         </div>
       )}
 
       {!loading && !error && summary?.success && (
-        <div className="summary-footer">
-          <p>Showing {rangeLabels[range]} Summarization.</p>
-        </div>
+        <>
+          <div className="m-grid m-grid--stats">
+            {metrics.map((metric) => (
+              <article key={metric.key} className={`m-stat-card m-stat-card--accent ${metric.accentClass}`}>
+                <div className="m-stat-top">
+                  <span className="m-stat-label">{metric.label}</span>
+                  <span className="m-stat-icon" style={{ backgroundColor: "#f1f5f9", color: "#334155" }}>
+                    <metric.icon size={20} />
+                  </span>
+                </div>
+                <div className="m-stat-value">{metric.value}</div>
+                <p className="m-stat-note">{metric.description}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="m-card">
+            <p className="m-note" style={{ margin: 0 }}>
+              Showing {rangeLabels[range]} summarization.
+            </p>
+          </div>
+        </>
       )}
-    </div>
+    </>
   );
 }

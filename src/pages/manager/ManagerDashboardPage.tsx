@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   DollarSign,
   ShoppingCart,
@@ -12,29 +13,10 @@ import {
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import SimpleBarChart from "./components/SimpleBarChart";
-import { buildInventoryItems, products, sales, activities, dashboardStats, salesTrend, formatCurrency, formatNumber, formatDate } from "./mockData";
+import { formatCurrency, formatNumber, formatDate } from "./mockData";
+import { getDashboard, type DashboardData } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerDashboard.css";
-
-const recentSales = sales.slice(0, 6);
-const lowStockItems = buildInventoryItems(products)
-  .filter((item) => item.stockStatus !== "In Stock")
-  .slice(0, 6);
-
-const statCards = [
-  { key: "todaySales", label: "Today's Sales", value: formatCurrency(dashboardStats.todaySales), icon: DollarSign, accent: "#2563eb", bg: "#eff6ff", note: "Gross sales recorded today" },
-  { key: "todayOrders", label: "Today's Orders", value: formatNumber(dashboardStats.todayOrders), icon: ShoppingCart, accent: "#f59e0b", bg: "#fffbeb", note: "Orders placed today" },
-  { key: "activeLaybys", label: "Active Laybys", value: formatNumber(dashboardStats.activeLaybys), icon: Package, accent: "#10b981", bg: "#ecfdf5", note: "Laybys in progress" },
-  { key: "receivables", label: "Outstanding Receivables", value: formatCurrency(dashboardStats.outstandingReceivables), icon: CircleDollarSign, accent: "#8b5cf6", bg: "#f5f3ff", note: "Customer balance due" },
-  { key: "lowStock", label: "Low Stock Products", value: formatNumber(dashboardStats.lowStockProducts), icon: TriangleAlert, accent: "#ef4444", bg: "#fef2f2", note: "Need to reorder soon" },
-  { key: "customers", label: "Total Customers", value: formatNumber(dashboardStats.totalCustomers), icon: Users, accent: "#14b8a6", bg: "#f0fdfa", note: "Registered customers" }
-];
-
-const overview = [
-  { label: "Sales Today", value: formatCurrency(dashboardStats.salesToday), trend: "+12.4% vs yesterday", trendUp: true },
-  { label: "Sales This Week", value: formatCurrency(dashboardStats.salesThisWeek), trend: "+8.1% vs last week", trendUp: true },
-  { label: "Sales This Month", value: formatCurrency(dashboardStats.salesThisMonth), trend: "+5.1% vs last month", trendUp: true }
-];
 
 const activityIcon: Record<string, { icon: typeof Activity; color: string; bg: string }> = {
   sale: { icon: ShoppingCart, color: "#2563eb", bg: "#eff6ff" },
@@ -46,6 +28,53 @@ const activityIcon: Record<string, { icon: typeof Activity; color: string; bg: s
 };
 
 export default function ManagerDashboardPage() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getDashboard()
+      .then(setData)
+      .catch(() => setError("Unable to load dashboard."));
+  }, []);
+
+  if (error) {
+    return (
+      <div className="m-state">
+        <ManagerPageHeader title="Business Dashboard" subtitle="A live summary of sales, inventory, receivables and customer activity." />
+        <div className="m-empty">{error}</div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <>
+        <ManagerPageHeader
+          title="Business Dashboard"
+          subtitle="A live summary of sales, inventory, receivables and customer activity."
+        />
+        <div className="m-state">Loading dashboard...</div>
+      </>
+    );
+  }
+
+  const { stats, salesTrend, activities, recentSales, lowStockItems } = data;
+
+  const statCards = [
+    { key: "todaySales", label: "Today's Sales", value: formatCurrency(stats.todaySales), icon: DollarSign, accent: "#2563eb", bg: "#eff6ff", note: "Gross sales recorded today" },
+    { key: "todayOrders", label: "Today's Orders", value: formatNumber(stats.todayOrders), icon: ShoppingCart, accent: "#f59e0b", bg: "#fffbeb", note: "Orders placed today" },
+    { key: "activeLaybys", label: "Active Laybys", value: formatNumber(stats.activeLaybys), icon: Package, accent: "#10b981", bg: "#ecfdf5", note: "Laybys in progress" },
+    { key: "receivables", label: "Outstanding Receivables", value: formatCurrency(stats.outstandingReceivables), icon: CircleDollarSign, accent: "#8b5cf6", bg: "#f5f3ff", note: "Customer balance due" },
+    { key: "lowStock", label: "Low Stock Products", value: formatNumber(stats.lowStockProducts), icon: TriangleAlert, accent: "#ef4444", bg: "#fef2f2", note: "Need to reorder soon" },
+    { key: "customers", label: "Total Customers", value: formatNumber(stats.totalCustomers), icon: Users, accent: "#14b8a6", bg: "#f0fdfa", note: "Registered customers" }
+  ];
+
+  const overview = [
+    { label: "Sales Today", value: formatCurrency(stats.salesToday), trend: `${stats.weekVsLast >= 0 ? "+" : ""}${stats.weekVsLast}% vs last week`, trendUp: stats.weekVsLast >= 0 },
+    { label: "Sales This Week", value: formatCurrency(stats.salesThisWeek), trend: "Rolling 7-day total", trendUp: true },
+    { label: "Sales This Month", value: formatCurrency(stats.salesThisMonth), trend: `${stats.monthVsLast >= 0 ? "+" : ""}${stats.monthVsLast}% vs last month`, trendUp: stats.monthVsLast >= 0 }
+  ];
+
   return (
     <>
       <ManagerPageHeader

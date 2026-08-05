@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
-import { Eye, Printer, RotateCcw, Download } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, Printer, Download } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { sales, cashiers, paymentMethods, saleStatuses, formatCurrency, formatDate, type Sale } from "./mockData";
+import { paymentMethods, saleStatuses, formatCurrency, formatDate, type Sale } from "./mockData";
+import { getSales } from "../../services/managerApi";
+import { downloadCsv, printHtml, stamp } from "../../services/exportUtils";
 import "./css/ManagerShared.css";
 import "./css/ManagerSales.css";
 
@@ -19,18 +21,25 @@ const dateFilterOptions: { value: DateFilter; label: string }[] = [
 ];
 
 function matchesDateFilter(date: string, filter: DateFilter): boolean {
+  const today = new Date();
+  const toDateStr = (d: Date): string =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   if (filter === "all") return true;
-  if (filter === "today") return date === "2026-08-04";
+  if (filter === "today") return date === toDateStr(today);
   if (filter === "week") {
-    const day = Number(date.slice(8, 10));
-    const month = date.slice(0, 7);
-    return month === "2026-08" && day >= 28;
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 6);
+    const target = new Date(date);
+    return target >= new Date(toDateStr(weekAgo)) && target <= new Date(toDateStr(today));
   }
-  return date.startsWith("2026-08");
+  return date.startsWith(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`);
 }
 
 export default function ManagerSalesPage() {
   const toast = useToast();
+  const [salesData, setSalesData] = useState<Sale[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [cashierFilter, setCashierFilter] = useState("all");
@@ -38,9 +47,21 @@ export default function ManagerSalesPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
 
+  useEffect(() => {
+    getSales()
+      .then((data) => setSalesData(data))
+      .catch(() => setLoadError("Unable to load sales. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const cashiers = useMemo(
+    () => Array.from(new Set(salesData.map((sale) => sale.cashier))).sort(),
+    [salesData]
+  );
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return sales.filter((sale) => {
+    return salesData.filter((sale) => {
       if (query && !`${sale.id} ${sale.customer} ${sale.cashier}`.toLowerCase().includes(query)) return false;
       if (dateFilter !== "all" && !matchesDateFilter(sale.date, dateFilter)) return false;
       if (cashierFilter !== "all" && sale.cashier !== cashierFilter) return false;
@@ -48,7 +69,7 @@ export default function ManagerSalesPage() {
       if (statusFilter !== "all" && sale.status !== statusFilter) return false;
       return true;
     });
-  }, [search, dateFilter, cashierFilter, methodFilter, statusFilter]);
+  }, [search, dateFilter, cashierFilter, methodFilter, statusFilter, salesData]);
 
   const totalAmount = filtered.reduce((sum, sale) => sum + sale.total, 0);
 
@@ -61,11 +82,30 @@ export default function ManagerSalesPage() {
   };
 
   const handlePrint = (sale: Sale) => {
-    toast.show(`Print receipt for ${sale.id} will be connected to the backend later.`, "info");
+    printHtml(
+      `Receipt ${sale.id}`,
+      `<h1>Sales Receipt</h1>
+<p>Invoice: ${sale.id}</p>
+<p>Customer: ${sale.customer}</p>
+<p>Cashier: ${sale.cashier}</p>
+<p>Date: ${formatDate(sale.date)}</p>
+<p>Payment Method: ${sale.paymentMethod}</p>
+<p>Status: ${sale.status}</p>
+<h2>Items</h2>
+<table>
+<thead><tr><th>Items</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Total</th></tr></thead>
+<tbody><tr><td>${sale.items} item(s)</td><td>${formatCurrency(sale.subtotal)}</td><td>${formatCurrency(sale.discount)}</td><td>${formatCurrency(sale.tax)}</td><td>${formatCurrency(sale.total)}</td></tr></tbody>
+</table>
+<p class="total">Total: ${formatCurrency(sale.total)}</p>`
+    );
   };
 
-  const handleRefund = (sale: Sale) => {
-    toast.show(`Refund for ${sale.id} will be connected to the backend later.`, "info");
+  const handleExport = () => {
+    downloadCsv(`sales-${stamp()}.csv`, [
+      ["Invoice", "Customer", "Cashier", "Items", "Subtotal", "Discount", "Tax", "Total", "Payment Method", "Status", "Date"],
+      ...filtered.map((sale) => [sale.id, sale.customer, sale.cashier, sale.items, sale.subtotal, sale.discount, sale.tax, sale.total, sale.paymentMethod, sale.status, sale.date])
+    ]);
+    toast.show(`Exported ${filtered.length} sale(s) to CSV.`);
   };
 
   return (
@@ -77,10 +117,10 @@ export default function ManagerSalesPage() {
           <button
             type="button"
             className="m-btn m-btn--outline"
-            onClick={() => toast.show("Sales export will be connected to the backend later.", "info")}
+            onClick={handleExport}
           >
             <Download size={16} />
-            Export
+            Export CSV
           </button>
         }
       />
@@ -115,6 +155,9 @@ export default function ManagerSalesPage() {
           ))}
         </select>
       </ManagerFilterBar>
+
+      {loading && <div className="m-state">Loading sales...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -157,9 +200,6 @@ export default function ManagerSalesPage() {
                       <button type="button" className="m-icon-btn" title="Print" onClick={() => handlePrint(sale)}>
                         <Printer size={16} />
                       </button>
-                      <button type="button" className="m-icon-btn m-icon-btn--danger" title="Refund" onClick={() => handleRefund(sale)}>
-                        <RotateCcw size={16} />
-                      </button>
                     </div>
                   </td>
                 </tr>
@@ -167,7 +207,7 @@ export default function ManagerSalesPage() {
             </tbody>
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <SearchEmpty />
             <p>No sales found matching your filters. Try adjusting the search criteria.</p>
@@ -206,7 +246,6 @@ export default function ManagerSalesPage() {
             <div className="m-info-item"><span>Total</span><strong>{formatCurrency(selectedSale.total)}</strong></div>
             <div className="m-info-item m-info-item--full"><span>Date</span><strong>{formatDate(selectedSale.date)}</strong></div>
           </div>
-          <p className="m-note">Full sale details will be connected to the backend later.</p>
         </ManagerModal>
       )}
     </>

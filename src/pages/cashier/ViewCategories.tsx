@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Folder, FolderOpen, PlusCircle, ArrowLeft } from "lucide-react";
 import api from "../../services/api";
-import "./css/ViewCategories.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerFilterBar from "../manager/components/ManagerFilterBar";
+import "../manager/css/ManagerShared.css";
 
 type Category = {
   categoryId: number;
@@ -27,7 +30,7 @@ export default function ViewCategories() {
       setLoading(true);
       setError("");
       const response = await api.get("/admin/categories/options");
-      
+
       if (response.data.success) {
         setCategories(response.data.data);
       } else {
@@ -59,89 +62,91 @@ export default function ViewCategories() {
     (category.description && category.description.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
+  const summary = [
+    { label: "Total Categories", value: String(categories.length), icon: Folder },
+    { label: "With Description", value: String(categories.filter(c => c.description).length), icon: FolderOpen },
+    { label: "Without Description", value: String(categories.filter(c => !c.description).length), icon: PlusCircle }
+  ];
+
   return (
-    <div className="view-categories-page">
-      <div className="view-categories-container">
-        <div className="view-header">
-          <div className="header-left">
-            <button className="back-btn" onClick={goBack}>
-              ← Back
-            </button>
-            <h2>Categories</h2>
-          </div>
-          <div className="header-right">
-            <button className="refresh-btn" onClick={loadCategories}>
-              🔄 Refresh
-            </button>
-          </div>
-        </div>
+    <>
+      <ManagerPageHeader
+        title="Categories"
+        subtitle="Browse product categories."
+        actions={
+          <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={goBack}>
+            <ArrowLeft size={16} />
+            Add Category
+          </button>
+        }
+      />
 
-        {/* Search */}
-        <div className="search-section">
-          <input
-            type="text"
-            placeholder="Search categories..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="search-input"
-          />
-          <span className="search-count">
-            {filteredCategories.length} categories found
-          </span>
-        </div>
+      <ManagerFilterBar
+        search={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search categories..."
+      />
 
-        {error && <div className="error-message">{error}</div>}
-
-        {loading ? (
-          <div className="loading-state">
-            <p>Loading categories...</p>
-          </div>
-        ) : (
-          <div className="categories-grid">
-            {filteredCategories.length > 0 ? (
-              filteredCategories.map((category) => (
-                <div key={category.categoryId} className="category-card">
-                  <div className="category-card-header">
-                    <h3>{category.categoryName}</h3>
-                    <span className="category-id">#{category.categoryId}</span>
-                  </div>
-                  {category.description && (
-                    <p className="category-description">{category.description}</p>
-                  )}
-                  <div className="category-meta">
-                    <span>Created: {formatDate(category.createdAt)}</span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="empty-state">
-                <p>No categories found.</p>
-                <p className="empty-subtext">
-                  {categories.length === 0
-                    ? "Start by creating your first category."
-                    : "No categories match your search."}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Summary Stats */}
-        {!loading && categories.length > 0 && (
-          <div className="summary-stats">
-            <div className="stat-item">
-              <span className="stat-label">Total Categories:</span>
-              <span className="stat-value">{categories.length}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">With Description:</span>
-              <span className="stat-value">
-                {categories.filter(c => c.description).length}
+      <div className="m-grid m-grid--3">
+        {summary.map((card) => (
+          <article className="m-stat-card" key={card.label}>
+            <div className="m-stat-top">
+              <span className="m-stat-label">{card.label}</span>
+              <span className="m-stat-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <card.icon size={20} />
               </span>
             </div>
-          </div>
-        )}
+            <div className="m-stat-value">{card.value}</div>
+          </article>
+        ))}
       </div>
-    </div>
+
+      {loading && (
+        <div className="m-loading">
+          <span className="m-spinner" />
+          <p>Loading categories...</p>
+        </div>
+      )}
+      {error && (
+        <div className="m-empty-state">
+          <p>{error}</p>
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className="m-table-wrap">
+          <div className="m-table-scroll">
+            <table className="m-table">
+              <thead>
+                <tr>
+                  <th>Category ID</th>
+                  <th>Category Name</th>
+                  <th>Description</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCategories.map((category) => (
+                  <tr key={category.categoryId}>
+                    <td className="m-cell-strong">#{category.categoryId}</td>
+                    <td className="m-cell-strong">{category.categoryName}</td>
+                    <td>{category.description || "-"}</td>
+                    <td className="m-cell-muted">{formatDate(category.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!loading && filteredCategories.length === 0 && (
+            <div className="m-empty-state">
+              <p>{categories.length === 0 ? "No categories found. Start by creating your first category." : "No categories match your search."}</p>
+            </div>
+          )}
+          <div className="m-table-footer">
+            <span>{filteredCategories.length} categor{filteredCategories.length === 1 ? "y" : "ies"} shown</span>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

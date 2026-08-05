@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
-import "./css/AddProduct.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 type Category = {
   categoryId: number;
@@ -8,6 +10,7 @@ type Category = {
 };
 
 export default function AddProduct() {
+  const toast = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
 
   const [form, setForm] = useState({
@@ -20,9 +23,6 @@ export default function AddProduct() {
     costPrice: "",
     taxable: false
   });
-
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   useEffect(() => {
     loadCategories();
@@ -60,9 +60,6 @@ export default function AddProduct() {
 
     e.preventDefault();
 
-    setMessage("");
-    setError("");
-
     try {
 
       const response = await api.post(
@@ -72,7 +69,7 @@ export default function AddProduct() {
 
       if (response.data.success) {
 
-        setMessage("Product registered successfully.");
+        toast.show("Product registered successfully.");
 
         setForm({
           categoryId: "",
@@ -89,9 +86,10 @@ export default function AddProduct() {
 
     } catch (err: any) {
 
-      setError(
+      toast.show(
         err?.response?.data?.message ||
-        "Unable to register product."
+        "Unable to register product.",
+        "error"
       );
 
     }
@@ -99,176 +97,142 @@ export default function AddProduct() {
   };
 
   return (
+    <>
+      <ManagerPageHeader
+        title="Register Product"
+        subtitle="Add a new product to the catalogue."
+      />
 
-<div className="product-page">
+      <div className="m-card">
+        <form onSubmit={handleSubmit} className="m-form-grid">
+          <div className="m-field">
+            <label htmlFor="categoryId">Category</label>
+            <select
+              id="categoryId"
+              name="categoryId"
+              className="m-select-input"
+              value={form.categoryId}
+              onChange={handleChange}
+              required
+            >
+              <option value="">
+                Select Category
+              </option>
+              {
+                categories.map(category => (
+                  <option
+                    key={category.categoryId}
+                    value={category.categoryId}
+                  >
+                    {category.categoryName}
+                  </option>
+                ))
+              }
+            </select>
+          </div>
 
-<div className="product-card">
+          <div className="m-field">
+            <label htmlFor="sku">SKU</label>
+            <input
+              id="sku"
+              name="sku"
+              className="m-input"
+              value={form.sku}
+              onChange={handleChange}
+              placeholder="Enter SKU"
+              required
+            />
+          </div>
 
-<h2>Register Product</h2>
+          <div className="m-field">
+            <label htmlFor="barcode">Barcode</label>
+            <input
+              id="barcode"
+              name="barcode"
+              className="m-input"
+              value={form.barcode}
+              onChange={handleChange}
+              placeholder="Enter barcode"
+            />
+          </div>
 
-{message && (
-<p className="success-message">
-{message}
-</p>
-)}
+          <div className="m-field">
+            <label htmlFor="productName">Product Name</label>
+            <input
+              id="productName"
+              name="productName"
+              className="m-input"
+              value={form.productName}
+              onChange={handleChange}
+              placeholder="Enter product name"
+              required
+            />
+          </div>
 
-{error && (
-<p className="error-message">
-{error}
-</p>
-)}
+          <div className="m-field m-field--full">
+            <label htmlFor="description">Description</label>
+            <textarea
+              id="description"
+              name="description"
+              className="m-textarea"
+              value={form.description}
+              onChange={handleChange}
+              placeholder="Enter product description"
+            />
+          </div>
 
-<form
-className="product-form"
-onSubmit={handleSubmit}
->
+          <div className="m-field">
+            <label htmlFor="sellingPrice">Selling Price</label>
+            <input
+              id="sellingPrice"
+              type="number"
+              step="0.01"
+              name="sellingPrice"
+              className="m-input"
+              value={form.sellingPrice}
+              onChange={handleChange}
+              placeholder="0.00"
+              required
+            />
+          </div>
 
-<div className="form-group">
+          <div className="m-field">
+            <label htmlFor="costPrice">Cost Price</label>
+            <input
+              id="costPrice"
+              type="number"
+              step="0.01"
+              name="costPrice"
+              className="m-input"
+              value={form.costPrice}
+              onChange={handleChange}
+              placeholder="0.00"
+              required
+            />
+          </div>
 
-<label>Category</label>
+          <div className="m-field m-field--full">
+            <label className="m-checkbox-row">
+              <input
+                type="checkbox"
+                name="taxable"
+                checked={form.taxable}
+                onChange={handleChange}
+              />
+              Taxable Product
+            </label>
+          </div>
 
-<select
-name="categoryId"
-value={form.categoryId}
-onChange={handleChange}
-required
->
-
-<option value="">
-Select Category
-</option>
-
-{
-categories.map(category=>(
-<option
-key={category.categoryId}
-value={category.categoryId}
->
-{category.categoryName}
-</option>
-))
-}
-
-</select>
-
-</div>
-
-<div className="form-group">
-
-<label>SKU</label>
-
-<input
-name="sku"
-value={form.sku}
-onChange={handleChange}
-required
-/>
-
-</div>
-
-<div className="form-group">
-
-<label>Barcode</label>
-
-<input
-name="barcode"
-value={form.barcode}
-onChange={handleChange}
-/>
-
-</div>
-
-<div className="form-group">
-
-<label>Product Name</label>
-
-<input
-name="productName"
-value={form.productName}
-onChange={handleChange}
-required
-/>
-
-</div>
-
-<div className="form-group full-width">
-
-<label>Description</label>
-
-<textarea
-name="description"
-value={form.description}
-onChange={handleChange}
-/>
-
-</div>
-
-<div className="form-group">
-
-<label>Selling Price</label>
-
-<input
-type="number"
-step="0.01"
-name="sellingPrice"
-value={form.sellingPrice}
-onChange={handleChange}
-required
-/>
-
-</div>
-
-<div className="form-group">
-
-<label>Cost Price</label>
-
-<input
-type="number"
-step="0.01"
-name="costPrice"
-value={form.costPrice}
-onChange={handleChange}
-required
-/>
-
-</div>
-
-<div className="checkbox-group full-width">
-
-<label>
-
-<input
-type="checkbox"
-name="taxable"
-checked={form.taxable}
-onChange={handleChange}
-/>
-
-Taxable Product
-
-</label>
-
-</div>
-
-<div className="button-area">
-
-<button
-type="submit"
-className="primary-btn"
->
-
-Register Product
-
-</button>
-
-</div>
-
-</form>
-
-</div>
-
-</div>
-
+          <div className="m-field m-field--full" style={{ display: "flex", justifyContent: "flex-end" }}>
+            <button
+              type="submit"
+              className="m-btn m-btn--primary"
+            >
+              Register Product
+            </button>
+          </div>
+        </form>
+      </div>
+    </>
   );
-
 }

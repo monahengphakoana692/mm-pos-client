@@ -1,31 +1,57 @@
-import { useMemo, useState } from "react";
-import { Plus, Eye } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Eye, Trash2 } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { purchases as initialPurchases, suppliers, purchaseStatuses, formatCurrency, formatDate, type Purchase } from "./mockData";
+import { purchaseStatuses, formatCurrency, formatDate, type Purchase, type Supplier, type Product } from "./mockData";
+import { getPurchases, createPurchase, getSuppliers, getProducts } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerPurchases.css";
 
+type PurchaseLine = { productId: string; quantity: string; unitPrice: string };
+
 type PurchaseForm = {
-  supplier: string;
-  items: string;
-  total: string;
+  supplierId: string;
   paymentStatus: string;
+  notes: string;
+  items: PurchaseLine[];
 };
 
-const emptyForm: PurchaseForm = { supplier: "", items: "1", total: "", paymentStatus: "Pending" };
+const emptyForm: PurchaseForm = {
+  supplierId: "",
+  paymentStatus: "Pending",
+  notes: "",
+  items: [{ productId: "", quantity: "1", unitPrice: "" }]
+};
+
+const numericId = (value: string): number => Number(value.replace(/\D/g, "")) || 0;
 
 export default function ManagerPurchasesPage() {
   const toast = useToast();
-  const [purchases, setPurchases] = useState<Purchase[]>(initialPurchases);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
+  const [productsList, setProductsList] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<PurchaseForm>(emptyForm);
   const [viewing, setViewing] = useState<Purchase | null>(null);
+
+  useEffect(() => {
+    Promise.all([getPurchases(), getSuppliers(), getProducts()])
+      .then(([purchaseData, supplierData, productData]) => {
+        setPurchases(purchaseData);
+        setSuppliersList(supplierData);
+        setProductsList(productData);
+      })
+      .catch(() => setLoadError("Unable to load purchases. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -41,24 +67,65 @@ export default function ManagerPurchasesPage() {
     setStatusFilter("all");
   };
 
-  const createPurchase = () => {
-    if (!form.supplier) {
+  const openCreate = () => {
+    setForm(emptyForm);
+    setFormOpen(true);
+  };
+
+  const updateLine = (index: number, patch: Partial<PurchaseLine>) => {
+    setForm((current) => ({
+      ...current,
+      items: current.items.map((item, i) => (i === index ? { ...item, ...patch } : item))
+    }));
+  };
+
+  const addLine = () => {
+    setForm((current) => ({ ...current, items: [...current.items, { productId: "", quantity: "1", unitPrice: "" }] }));
+  };
+
+  const removeLine = (index: number) => {
+    setForm((current) => ({ ...current, items: current.items.filter((_, i) => i !== index) }));
+  };
+
+  const lineTotal = (line: PurchaseLine): number => (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0);
+
+  const formTotal = form.items.reduce((sum, line) => sum + lineTotal(line), 0);
+
+  const savePurchase = async () => {
+    const supplierId = numericId(form.supplierId);
+    if (!form.supplierId) {
       toast.show("Please select a supplier.", "error");
       return;
     }
-    const newPurchase: Purchase = {
-      id: `PUR-2608-${String(purchases.length + 1).padStart(2, "0")}`,
-      supplier: form.supplier,
-      items: Number(form.items) || 1,
-      total: Number(form.total) || 0,
-      paymentStatus: form.paymentStatus as Purchase["paymentStatus"],
-      receivedBy: "Manager",
-      date: "2026-08-04"
-    };
-    setPurchases((current) => [...current, newPurchase]);
-    toast.show(`Purchase ${newPurchase.id} created.`);
-    setFormOpen(false);
-    setForm(emptyForm);
+    if (form.items.length === 0 || form.items.some((item) => !item.productId)) {
+      toast.show("Add at least one item with a product selected.", "error");
+      return;
+    }
+    if (form.items.some((item) => Number(item.quantity) <= 0 || Number(item.unitPrice) < 0)) {
+      toast.show("Enter a valid quantity and unit price for each item.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      await createPurchase({
+        supplierId,
+        paymentStatus: form.paymentStatus === "Paid" ? "PAID" : form.paymentStatus === "Partially Paid" ? "PARTIAL" : form.paymentStatus === "Cancelled" ? "CANCELLED" : "PENDING",
+        notes: form.notes.trim() || undefined,
+        items: form.items.map((item) => ({
+          productId: numericId(item.productId),
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice)
+        }))
+      });
+      toast.show("Purchase recorded successfully.");
+      setFormOpen(false);
+      const data = await getPurchases();
+      setPurchases(data);
+    } catch {
+      toast.show("Failed to record purchase. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -67,7 +134,7 @@ export default function ManagerPurchasesPage() {
         title="Purchases"
         subtitle="Record stock purchases made from suppliers."
         actions={
-          <button type="button" className="m-btn m-btn--primary" onClick={() => setFormOpen(true)}>
+          <button type="button" className="m-btn m-btn--primary" onClick={openCreate}>
             <Plus size={16} />
             New Purchase
           </button>
@@ -88,6 +155,9 @@ export default function ManagerPurchasesPage() {
         </select>
       </ManagerFilterBar>
 
+      {loading && <div className="m-state">Loading purchases...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+
       <div className="m-table-wrap">
         <div className="m-table-scroll">
           <table className="m-table">
@@ -103,33 +173,35 @@ export default function ManagerPurchasesPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((purchase) => (
-                <tr key={purchase.id}>
-                  <td className="m-cell-strong">{purchase.id}</td>
-                  <td>{purchase.supplier}</td>
-                  <td>{purchase.items}</td>
-                  <td className="m-cell-money">{formatCurrency(purchase.total)}</td>
-                  <td><ManagerStatusBadge status={purchase.paymentStatus} /></td>
-                  <td>{purchase.receivedBy}</td>
-                  <td className="m-cell-muted">{formatDate(purchase.date)}</td>
-                  <td className="m-table-actions">
-                    <button type="button" className="m-icon-btn" title="View" onClick={() => setViewing(purchase)}>
-                      <Eye size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {filtered.map((purchase) => (
+                  <tr key={purchase.id}>
+                    <td className="m-cell-strong">{purchase.id}</td>
+                    <td>{purchase.supplier}</td>
+                    <td>{purchase.items}</td>
+                    <td className="m-cell-money">{formatCurrency(purchase.total)}</td>
+                    <td><ManagerStatusBadge status={purchase.paymentStatus} /></td>
+                    <td>{purchase.receivedBy}</td>
+                    <td className="m-cell-muted">{formatDate(purchase.date)}</td>
+                    <td className="m-table-actions">
+                      <button type="button" className="m-icon-btn" title="View" onClick={() => setViewing(purchase)}>
+                        <Eye size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No purchases found matching your filters.</p>
           </div>
         )}
         <div className="m-table-footer">
-          <span>{filtered.length} purchase(s) shown</span>
+          <span>{loading ? "Loading..." : `${filtered.length} purchase(s) shown`}</span>
         </div>
       </div>
 
@@ -148,7 +220,6 @@ export default function ManagerPurchasesPage() {
             <div className="m-info-item"><span>Received By</span><strong>{viewing.receivedBy}</strong></div>
             <div className="m-info-item m-info-item--full"><span>Date</span><strong>{formatDate(viewing.date)}</strong></div>
           </div>
-          <p className="m-note">Purchase line items and payments will be connected to the backend later.</p>
         </ManagerModal>
       )}
 
@@ -156,32 +227,66 @@ export default function ManagerPurchasesPage() {
         <ManagerModal
           title="New Purchase"
           onClose={() => setFormOpen(false)}
+          size="lg"
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={createPurchase}>Create Purchase</button>
+              <button type="button" className="m-btn m-btn--primary" onClick={savePurchase} disabled={saving}>Record Purchase</button>
             </>
           }
         >
           <div className="m-form-grid">
             <div className="m-field m-field--full">
               <label htmlFor="purchase-supplier">Supplier</label>
-              <select id="purchase-supplier" className="m-select-input" value={form.supplier} onChange={(event) => setForm({ ...form, supplier: event.target.value })}>
+              <select id="purchase-supplier" className="m-select-input" value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value })}>
                 <option value="">Select a supplier</option>
-                {suppliers.filter((supplier) => supplier.status === "Active").map((supplier) => (
-                  <option key={supplier.id} value={supplier.name}>{supplier.name}</option>
+                {suppliersList.filter((supplier) => supplier.status === "Active").map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
                 ))}
               </select>
             </div>
-            <div className="m-field">
-              <label htmlFor="purchase-items">Number of items</label>
-              <input id="purchase-items" className="m-input" type="number" min="1" value={form.items} onChange={(event) => setForm({ ...form, items: event.target.value })} />
-            </div>
-            <div className="m-field">
-              <label htmlFor="purchase-total">Total amount</label>
-              <input id="purchase-total" className="m-input" type="number" value={form.total} onChange={(event) => setForm({ ...form, total: event.target.value })} placeholder="0.00" />
-            </div>
             <div className="m-field m-field--full">
+              <label>Items</label>
+              {form.items.map((item, index) => (
+                <div key={index} className="purchase-line">
+                  <select
+                    className="m-select-input"
+                    value={item.productId}
+                    onChange={(event) => updateLine(index, { productId: event.target.value })}
+                  >
+                    <option value="">Select a product</option>
+                    {productsList.map((product) => (
+                      <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>
+                    ))}
+                  </select>
+                  <input
+                    className="m-input"
+                    type="number"
+                    min="1"
+                    value={item.quantity}
+                    onChange={(event) => updateLine(index, { quantity: event.target.value })}
+                    placeholder="Qty"
+                  />
+                  <input
+                    className="m-input"
+                    type="number"
+                    min="0"
+                    value={item.unitPrice}
+                    onChange={(event) => updateLine(index, { unitPrice: event.target.value })}
+                    placeholder="Unit price"
+                  />
+                  <span className="purchase-line-total">{formatCurrency(lineTotal(item))}</span>
+                  <button type="button" className="m-icon-btn m-icon-btn--danger" title="Remove item" onClick={() => removeLine(index)} disabled={form.items.length === 1}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={addLine}>
+                <Plus size={14} />
+                Add Item
+              </button>
+            </div>
+            <div className="m-field">
               <label htmlFor="purchase-status">Payment status</label>
               <select id="purchase-status" className="m-select-input" value={form.paymentStatus} onChange={(event) => setForm({ ...form, paymentStatus: event.target.value })}>
                 {purchaseStatuses.map((status) => (
@@ -189,8 +294,15 @@ export default function ManagerPurchasesPage() {
                 ))}
               </select>
             </div>
+            <div className="m-field">
+              <label>Total amount</label>
+              <div className="m-input m-input--static">{formatCurrency(formTotal)}</div>
+            </div>
+            <div className="m-field m-field--full">
+              <label htmlFor="purchase-notes">Notes (optional)</label>
+              <textarea id="purchase-notes" className="m-textarea" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Delivery note, reference number..." />
+            </div>
           </div>
-          <p className="m-note">This creates the purchase in frontend state only. Backend integration will follow.</p>
         </ManagerModal>
       )}
     </>

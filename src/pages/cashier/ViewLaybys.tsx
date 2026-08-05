@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye, RefreshCw, ArrowLeft, Package } from "lucide-react";
 import api from "../../services/api";
-import "./css/ViewLaybys.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerFilterBar from "../manager/components/ManagerFilterBar";
+import ManagerStatusBadge from "../manager/components/ManagerStatusBadge";
+import ManagerModal from "../manager/components/ManagerModal";
+import "../manager/css/ManagerShared.css";
 
 type Layby = {
     laybyId: number;
@@ -18,7 +23,7 @@ type Layby = {
     expiryDate: string;
     createdAt: string;
     notes?: string;
-    laybyItems?: LaybyItem[]; // Add laybyItems to the Layby type
+    laybyItems?: LaybyItem[];
 };
 
 type LaybyItem = {
@@ -98,29 +103,13 @@ export default function ViewLaybys() {
         });
     };
 
-    // Get status badge class
-    const getStatusBadgeClass = (status: string) => {
-        switch (status.toUpperCase()) {
-            case 'ACTIVE':
-                return 'status-badge active';
-            case 'COMPLETED':
-                return 'status-badge completed';
-            case 'CANCELLED':
-                return 'status-badge cancelled';
-            case 'EXPIRED':
-                return 'status-badge expired';
-            default:
-                return 'status-badge';
-        }
-    };
-
     // Filter laybys
     const filteredLaybys = laybys.filter(layby => {
         // Status filter
         if (filter !== "ALL" && layby.status !== filter) {
             return false;
         }
-        
+
         // Search filter
         if (searchTerm) {
             const search = searchTerm.toLowerCase();
@@ -128,59 +117,82 @@ export default function ViewLaybys() {
             const laybyNumber = layby.laybyNumber.toLowerCase();
             return customerName.includes(search) || laybyNumber.includes(search);
         }
-        
+
         return true;
     });
 
+    const summary = [
+        { label: "Total Laybys", value: String(laybys.length), icon: Package },
+        { label: "Active", value: String(laybys.filter(l => l.status === "ACTIVE").length), icon: Package },
+        { label: "Completed", value: String(laybys.filter(l => l.status === "COMPLETED").length), icon: Package },
+        { label: "Total Balance", value: formatCurrency(laybys.reduce((sum, l) => sum + Number(l.balance), 0)), icon: Package }
+    ];
+
     return (
-        <div className="view-laybys-page">
-            <div className="view-laybys-container">
-                <div className="view-header">
-                    <div className="header-left">
-                        <button className="back-btn" onClick={goBack}>
-                            ← Back
+        <>
+            <ManagerPageHeader
+                title="Laybys"
+                subtitle="Monitor all layby agreements."
+                actions={
+                    <>
+                        <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={goBack}>
+                            <ArrowLeft size={16} />
+                            New Layby
                         </button>
-                        <h2>Laybys</h2>
-                    </div>
-                    <div className="header-right">
-                        <button className="refresh-btn" onClick={loadLaybys}>
-                            🔄 Refresh
+                        <button type="button" className="m-btn m-btn--ghost m-btn--sm" onClick={loadLaybys}>
+                            <RefreshCw size={16} />
+                            Refresh
                         </button>
-                    </div>
+                    </>
+                }
+            />
+
+            <ManagerFilterBar
+                search={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Search by customer or layby number..."
+            >
+                <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" className="m-select">
+                    <option value="ALL">All</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CANCELLED">Cancelled</option>
+                    <option value="EXPIRED">Expired</option>
+                </select>
+            </ManagerFilterBar>
+
+            {!loading && laybys.length > 0 && (
+                <div className="m-grid m-grid--4">
+                    {summary.map((card) => (
+                        <article className="m-stat-card" key={card.label}>
+                            <div className="m-stat-top">
+                                <span className="m-stat-label">{card.label}</span>
+                                <span className="m-stat-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                                    <card.icon size={20} />
+                                </span>
+                            </div>
+                            <div className="m-stat-value">{card.value}</div>
+                        </article>
+                    ))}
                 </div>
+            )}
 
-                {/* Filters */}
-                <div className="filters-section">
-                    <div className="filter-group">
-                        <label>Status:</label>
-                        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-                            <option value="ALL">All</option>
-                            <option value="ACTIVE">Active</option>
-                            <option value="COMPLETED">Completed</option>
-                            <option value="CANCELLED">Cancelled</option>
-                            <option value="EXPIRED">Expired</option>
-                        </select>
-                    </div>
-                    <div className="filter-group">
-                        <label>Search:</label>
-                        <input
-                            type="text"
-                            placeholder="Search by customer or layby number..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
+            {loading && (
+                <div className="m-loading">
+                    <span className="m-spinner" />
+                    <p>Loading laybys...</p>
                 </div>
+            )}
+            {error && (
+                <div className="m-empty-state">
+                    <p>{error}</p>
+                </div>
+            )}
 
-                {error && <div className="error-message">{error}</div>}
-
-                {loading ? (
-                    <div className="loading-state">
-                        <p>Loading laybys...</p>
-                    </div>
-                ) : (
-                    <div className="layby-table-container">
-                        <table className="layby-table">
+            {!loading && !error && (
+                <div className="m-table-wrap">
+                    <div className="m-table-scroll">
+                        <table className="m-table">
                             <thead>
                                 <tr>
                                     <th>Layby #</th>
@@ -197,177 +209,108 @@ export default function ViewLaybys() {
                                 {filteredLaybys.length > 0 ? (
                                     filteredLaybys.map(layby => (
                                         <tr key={layby.laybyId}>
-                                            <td className="invoice-cell">
-                                                <strong>{layby.laybyNumber}</strong>
-                                            </td>
+                                            <td className="m-cell-strong">{layby.laybyNumber}</td>
                                             <td>
-                                                {layby.customer.firstName} {layby.customer.lastName}
-                                                <br />
-                                                <small>{layby.customer.phone}</small>
+                                                <div className="m-user-cell">
+                                                    <span className="m-avatar">
+                                                        {(layby.customer.firstName.charAt(0) + layby.customer.lastName.charAt(0)).toUpperCase()}
+                                                    </span>
+                                                    <div>
+                                                        <span className="m-user-cell-name">
+                                                            {layby.customer.firstName} {layby.customer.lastName}
+                                                        </span>
+                                                        <div className="m-cell-muted">{layby.customer.phone}</div>
+                                                    </div>
+                                                </div>
                                             </td>
-                                            <td>{formatCurrency(layby.totalAmount)}</td>
-                                            <td>{formatCurrency(layby.deposit)}</td>
-                                            <td className="balance-cell">
-                                                {formatCurrency(layby.balance)}
-                                            </td>
+                                            <td className="m-cell-money">{formatCurrency(layby.totalAmount)}</td>
+                                            <td className="m-cell-money">{formatCurrency(layby.deposit)}</td>
+                                            <td className="m-cell-money">{formatCurrency(layby.balance)}</td>
                                             <td>
-                                                <span className={getStatusBadgeClass(layby.status)}>
-                                                    {layby.status}
-                                                </span>
+                                                <ManagerStatusBadge status={layby.status} />
                                             </td>
-                                            <td>{formatDate(layby.expiryDate)}</td>
-                                            <td>
-                                                <button 
-                                                    className="view-details-btn"
+                                            <td className="m-cell-muted">{formatDate(layby.expiryDate)}</td>
+                                            <td className="m-table-actions">
+                                                <button
+                                                    type="button"
+                                                    className="m-icon-btn"
+                                                    title="View Details"
+                                                    aria-label={`View details for layby ${layby.laybyNumber}`}
                                                     onClick={() => viewLaybyDetails(layby)}
                                                 >
-                                                    View
+                                                    <Eye size={16} />
                                                 </button>
                                             </td>
                                         </tr>
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan={8} className="empty-state">
-                                            <p>No laybys found.</p>
-                                            <p className="empty-subtext">
-                                                {laybys.length === 0 
-                                                    ? "Start by creating your first layby."
-                                                    : "No laybys match your current filters."}
-                                            </p>
+                                        <td colSpan={8} className="m-empty-state">
+                                            <p>{laybys.length === 0 ? "No laybys found. Start by creating your first layby." : "No laybys match your current filters."}</p>
                                         </td>
                                     </tr>
                                 )}
                             </tbody>
                         </table>
                     </div>
-                )}
-
-                {/* Summary Stats */}
-                {!loading && laybys.length > 0 && (
-                    <div className="summary-stats">
-                        <div className="stat-item">
-                            <span className="stat-label">Total Laybys:</span>
-                            <span className="stat-value">{laybys.length}</span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Active:</span>
-                            <span className="stat-value active-count">
-                                {laybys.filter(l => l.status === "ACTIVE").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Completed:</span>
-                            <span className="stat-value completed-count">
-                                {laybys.filter(l => l.status === "COMPLETED").length}
-                            </span>
-                        </div>
-                        <div className="stat-item">
-                            <span className="stat-label">Total Balance:</span>
-                            <span className="stat-value">
-                                {formatCurrency(laybys.reduce((sum, l) => sum + Number(l.balance), 0))}
-                            </span>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* Modal for Layby Details */}
-            {showModal && selectedLayby && (
-                <div className="modal-overlay" onClick={closeModal}>
-                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h3>Layby Details</h3>
-                            <button className="modal-close-btn" onClick={closeModal}>✕</button>
-                        </div>
-                        
-                        <div className="modal-body">
-                            <div className="detail-grid">
-                                <div className="detail-item">
-                                    <label>Layby Number:</label>
-                                    <span>{selectedLayby.laybyNumber}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Customer:</label>
-                                    <span>
-                                        {selectedLayby.customer.firstName} {selectedLayby.customer.lastName}
-                                    </span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Phone:</label>
-                                    <span>{selectedLayby.customer.phone}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Status:</label>
-                                    <span className={getStatusBadgeClass(selectedLayby.status)}>
-                                        {selectedLayby.status}
-                                    </span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Expiry Date:</label>
-                                    <span>{formatDate(selectedLayby.expiryDate)}</span>
-                                </div>
-                                <div className="detail-item">
-                                    <label>Created:</label>
-                                    <span>{formatDate(selectedLayby.createdAt)}</span>
-                                </div>
-                            </div>
-
-                            <div className="detail-totals">
-                                <div className="detail-total-item">
-                                    <label>Total:</label>
-                                    <span>{formatCurrency(selectedLayby.totalAmount)}</span>
-                                </div>
-                                <div className="detail-total-item">
-                                    <label>Deposit:</label>
-                                    <span>{formatCurrency(selectedLayby.deposit)}</span>
-                                </div>
-                                <div className="detail-total-item balance">
-                                    <label>Balance:</label>
-                                    <span>{formatCurrency(selectedLayby.balance)}</span>
-                                </div>
-                            </div>
-
-                            {selectedLayby.notes && (
-                                <div className="detail-notes">
-                                    <label>Notes:</label>
-                                    <p>{selectedLayby.notes}</p>
-                                </div>
-                            )}
-
-                            <div className="detail-items">
-                                <h4>Items</h4>
-                                <table className="detail-items-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Product</th>
-                                            <th>Qty</th>
-                                            <th>Unit Price</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {selectedLayby.laybyItems && selectedLayby.laybyItems.length > 0 ? (
-                                            selectedLayby.laybyItems.map((item: LaybyItem) => (
-                                                <tr key={item.laybyItemId}>
-                                                    <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
-                                                    <td>{item.quantity}</td>
-                                                    <td>{formatCurrency(item.unitPrice)}</td>
-                                                    <td>{formatCurrency(item.quantity * item.unitPrice)}</td>
-                                                </tr>
-                                            ))
-                                        ) : (
-                                            <tr>
-                                                <td colSpan={4} className="empty-state">No items found</td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                    <div className="m-table-footer">
+                        <span>{filteredLaybys.length} layby(s) shown</span>
                     </div>
                 </div>
             )}
-        </div>
+
+            {/* Modal for Layby Details */}
+            {showModal && selectedLayby && (
+                <ManagerModal
+                    title={`Layby Details — ${selectedLayby.laybyNumber}`}
+                    onClose={closeModal}
+                    size="lg"
+                    footer={<button type="button" className="m-btn m-btn--primary" onClick={closeModal}>Close</button>}
+                >
+                    <div className="m-info-grid">
+                        <div className="m-info-item"><span>Layby Number</span><strong>{selectedLayby.laybyNumber}</strong></div>
+                        <div className="m-info-item"><span>Customer</span><strong>{selectedLayby.customer.firstName} {selectedLayby.customer.lastName}</strong></div>
+                        <div className="m-info-item"><span>Phone</span><strong>{selectedLayby.customer.phone}</strong></div>
+                        <div className="m-info-item"><span>Status</span><strong><ManagerStatusBadge status={selectedLayby.status} /></strong></div>
+                        <div className="m-info-item"><span>Expiry Date</span><strong>{formatDate(selectedLayby.expiryDate)}</strong></div>
+                        <div className="m-info-item"><span>Created</span><strong>{formatDate(selectedLayby.createdAt)}</strong></div>
+                        <div className="m-info-item"><span>Total</span><strong>{formatCurrency(selectedLayby.totalAmount)}</strong></div>
+                        <div className="m-info-item"><span>Deposit</span><strong>{formatCurrency(selectedLayby.deposit)}</strong></div>
+                        <div className="m-info-item"><span>Balance</span><strong>{formatCurrency(selectedLayby.balance)}</strong></div>
+                        <div className="m-info-item m-info-item--full"><span>Notes</span><strong>{selectedLayby.notes || "-"}</strong></div>
+                    </div>
+
+                    <h4 className="m-subsection-title">Items</h4>
+                    <div className="m-table-scroll">
+                        <table className="m-table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Qty</th>
+                                    <th>Unit Price</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {selectedLayby.laybyItems && selectedLayby.laybyItems.length > 0 ? (
+                                    selectedLayby.laybyItems.map((item: LaybyItem) => (
+                                        <tr key={item.laybyItemId}>
+                                            <td>{item.product?.productName || `Product ID: ${item.productId}`}</td>
+                                            <td>{item.quantity}</td>
+                                            <td className="m-cell-money">{formatCurrency(item.unitPrice)}</td>
+                                            <td className="m-cell-money">{formatCurrency(item.quantity * item.unitPrice)}</td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan={4} className="m-empty-state"><p>No items found</p></td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </ManagerModal>
+            )}
+        </>
     );
 }

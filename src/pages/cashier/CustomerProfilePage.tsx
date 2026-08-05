@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import api from "../../services/api";
-import "./css/CustomerProfile.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerStatusBadge from "../manager/components/ManagerStatusBadge";
+import "../manager/css/ManagerShared.css";
 
 type Customer = {
   customerId: number;
@@ -103,153 +106,261 @@ export default function CustomerProfilePage() {
 
   if (loading) {
     return (
-      <div className="customer-profile-page">
-        <div className="profile-card">Loading customer profile...</div>
+      <div className="m-grid" style={{ maxWidth: 1024, margin: "0 auto" }}>
+        <ManagerPageHeader
+          title="Customer Profile"
+          subtitle="Cashier Console"
+          actions={
+            <button
+              type="button"
+              className="m-btn m-btn--outline m-btn--sm"
+              onClick={() => navigate("/cashier/customers")}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to Customers
+            </button>
+          }
+        />
+        <div className="m-loading">
+          <div className="m-spinner" />
+          <p>Loading customer profile...</p>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="customer-profile-page">
-        <div className="profile-card error">{error}</div>
+      <div className="m-grid" style={{ maxWidth: 1024, margin: "0 auto" }}>
+        <ManagerPageHeader
+          title="Customer Profile"
+          subtitle="Cashier Console"
+          actions={
+            <button
+              type="button"
+              className="m-btn m-btn--outline m-btn--sm"
+              onClick={() => navigate("/cashier/customers")}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to Customers
+            </button>
+          }
+        />
+        <div className="m-card">
+          <p style={{ color: "#dc2626" }}>{error}</p>
+        </div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="customer-profile-page">
-        <div className="profile-card">No customer data found.</div>
+      <div className="m-grid" style={{ maxWidth: 1024, margin: "0 auto" }}>
+        <ManagerPageHeader
+          title="Customer Profile"
+          subtitle="Cashier Console"
+          actions={
+            <button
+              type="button"
+              className="m-btn m-btn--outline m-btn--sm"
+              onClick={() => navigate("/cashier/customers")}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to Customers
+            </button>
+          }
+        />
+        <div className="m-empty-state">
+          <p>No customer data found.</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="customer-profile-page">
-      <button
-        className="back-button"
-        onClick={() => navigate("/cashier/customers")}
-      >
-        ← Back to Customers
-      </button>
+    <div className="m-grid" style={{ maxWidth: 1024, margin: "0 auto" }}>
+      <ManagerPageHeader
+        title={`${profile.customer.firstName} ${profile.customer.lastName}`}
+        subtitle="Customer Profile"
+        actions={
+          <button
+            type="button"
+            className="m-btn m-btn--outline m-btn--sm"
+            onClick={() => navigate("/cashier/customers")}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to Customers
+          </button>
+        }
+      />
 
-      <div className="customer-header">
-        <div>
-          <p className="header-overline">Customer Profile</p>
-          <h2>
-            {profile.customer.firstName} {profile.customer.lastName}
-          </h2>
-          <p>📞 {profile.customer.phone}</p>
-          <p>📧 {profile.customer.email || "No email"}</p>
+      <div className="m-card">
+        <div className="m-card-header">
+          <div>
+            <h3>Contact Information</h3>
+            <p>{profile.customer.phone}</p>
+          </div>
+        </div>
+        <div className="m-info-grid">
+          <div className="m-info-item">
+            <span>Phone</span>
+            <strong>{profile.customer.phone}</strong>
+          </div>
+          <div className="m-info-item">
+            <span>Email</span>
+            <strong>{profile.customer.email || "No email"}</strong>
+          </div>
+          <div className="m-info-item m-info-item--full">
+            <span>Total Purchases</span>
+            <strong>M {profile.summary.totalPurchases.toFixed(2)}</strong>
+          </div>
+          <div className="m-info-item">
+            <span>Total Paid</span>
+            <strong>M {profile.summary.totalPaid.toFixed(2)}</strong>
+          </div>
+          <div className="m-info-item">
+            <span>Outstanding Balance</span>
+            <strong>M {profile.summary.outstandingBalance.toFixed(2)}</strong>
+          </div>
         </div>
       </div>
 
-      <div className="profile-summary">
-        <div className="summary-box">
-          <h4>Total Purchases</h4>
-          <strong>M {profile.summary.totalPurchases.toFixed(2)}</strong>
+      <section className="m-card">
+        <div className="m-card-header">
+          <div>
+            <h3>Purchases</h3>
+            <p>{profile.sales.length} purchase{profile.sales.length === 1 ? "" : "s"}</p>
+          </div>
         </div>
-
-        <div className="summary-box">
-          <h4>Total Paid</h4>
-          <strong>M {profile.summary.totalPaid.toFixed(2)}</strong>
-        </div>
-
-        <div className="summary-box outstanding">
-          <h4>Outstanding Balance</h4>
-          <strong>M {profile.summary.outstandingBalance.toFixed(2)}</strong>
-        </div>
-      </div>
-
-      <section className="profile-section">
-        <h3>Purchases</h3>
 
         {profile.sales.length === 0 ? (
-          <p style={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-            No purchases found.
-          </p>
+          <div className="m-empty-state">
+            <p>No purchases found.</p>
+          </div>
         ) : (
-          profile.sales.map((sale) => (
-            <div className="purchase-card" key={sale.saleId}>
-              <div className="purchase-header">
-                <strong>Invoice: {sale.invoiceNumber}</strong>
-                <span>M {Number(sale.total).toFixed(2)}</span>
+          <div className="m-grid">
+            {profile.sales.map((sale) => (
+              <div className="m-card" key={sale.saleId}>
+                <div className="m-detail-rows">
+                  <div className="m-detail-row">
+                    <span>Invoice</span>
+                    <span>{sale.invoiceNumber}</span>
+                  </div>
+                  <div className="m-detail-row">
+                    <span>Date</span>
+                    <span>{new Date(sale.saleDate).toLocaleDateString()}</span>
+                  </div>
+                  <div className="m-detail-row">
+                    <span>Total</span>
+                    <span>M {Number(sale.total).toFixed(2)}</span>
+                  </div>
+                </div>
+                <h4 className="m-subsection-title">Items Bought</h4>
+                <div className="m-detail-rows">
+                  {sale.saleItems.map((item, index) => (
+                    <div className="m-detail-row" key={index}>
+                      <span>{item.product.productName} × {item.quantity}</span>
+                      <span>M{Number(item.unitPrice).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <p>Date: {new Date(sale.saleDate).toLocaleDateString()}</p>
-              <h4>Items Bought</h4>
-              <ul>
-                {sale.saleItems.map((item, index) => (
-                  <li key={index}>
-                    {item.product.productName} × {item.quantity} (M
-                    {Number(item.unitPrice).toFixed(2)})
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
+            ))}
+          </div>
         )}
       </section>
 
-      <section className="profile-section">
-        <h3>Payments</h3>
+      <section className="m-card">
+        <div className="m-card-header">
+          <div>
+            <h3>Payments</h3>
+            <p>
+              {profile.sales.flatMap((sale) => sale.payments).length} payment
+              {profile.sales.flatMap((sale) => sale.payments).length === 1 ? "" : "s"}
+            </p>
+          </div>
+        </div>
+
         {profile.sales.flatMap((sale) => sale.payments).length === 0 ? (
-          <p style={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-            No payments found.
-          </p>
+          <div className="m-empty-state">
+            <p>No payments found.</p>
+          </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Method</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.sales
-                .flatMap((sale) => sale.payments)
-                .map((payment) => (
-                  <tr key={payment.paymentId}>
-                    <td>{new Date(payment.paymentDate).toLocaleDateString()}</td>
-                    <td>{payment.paymentMethod}</td>
-                    <td>M {Number(payment.amount).toFixed(2)}</td>
+          <div className="m-table-wrap">
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Method</th>
+                    <th>Amount</th>
                   </tr>
-                ))}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {profile.sales
+                    .flatMap((sale) => sale.payments)
+                    .map((payment) => (
+                      <tr key={payment.paymentId}>
+                        <td>{new Date(payment.paymentDate).toLocaleDateString()}</td>
+                        <td>{payment.paymentMethod}</td>
+                        <td className="m-cell-money">M {Number(payment.amount).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="m-table-footer">
+              <span>Payments</span>
+              <span>
+                {profile.sales.flatMap((sale) => sale.payments).length} payment
+                {profile.sales.flatMap((sale) => sale.payments).length === 1 ? "" : "s"}
+              </span>
+            </div>
+          </div>
         )}
       </section>
 
-      <section className="profile-section">
-        <h3>Laybys</h3>
+      <section className="m-card">
+        <div className="m-card-header">
+          <div>
+            <h3>Laybys</h3>
+            <p>{profile.laybys.length} layb{profile.laybys.length === 1 ? "y" : "ys"}</p>
+          </div>
+        </div>
+
         {profile.laybys.length === 0 ? (
-          <p style={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-            No laybys found.
-          </p>
+          <div className="m-empty-state">
+            <p>No laybys found.</p>
+          </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Total</th>
-                <th>Balance</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.laybys.map((layby) => (
-                <tr key={layby.laybyId}>
-                  <td>M {Number(layby.totalAmount).toFixed(2)}</td>
-                  <td>M {Number(layby.balance).toFixed(2)}</td>
-                  <td>
-                    <span className={`status status-${layby.status.toLowerCase()}`}>
-                      {layby.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="m-table-wrap">
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Total</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {profile.laybys.map((layby) => (
+                    <tr key={layby.laybyId}>
+                      <td className="m-cell-money">M {Number(layby.totalAmount).toFixed(2)}</td>
+                      <td className="m-cell-money">M {Number(layby.balance).toFixed(2)}</td>
+                      <td>
+                        <ManagerStatusBadge status={layby.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="m-table-footer">
+              <span>Laybys</span>
+              <span>{profile.laybys.length} layb{profile.laybys.length === 1 ? "y" : "ys"}</span>
+            </div>
+          </div>
         )}
       </section>
     </div>

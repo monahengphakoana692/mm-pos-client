@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Eye, Pencil, Trash2, Truck } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { suppliers as initialSuppliers, formatCurrency, type Supplier } from "./mockData";
+import { formatCurrency, formatDate, type Supplier, type Purchase } from "./mockData";
+import { getSuppliers, createSupplier, updateSupplier, deleteSupplier, getPurchases } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerSuppliers.css";
 
@@ -21,13 +22,26 @@ const emptyForm: SupplierForm = { name: "", contactPerson: "", phone: "", email:
 
 export default function ManagerSuppliersPage() {
   const toast = useToast();
-  const [suppliers, setSuppliers] = useState<Supplier[]>(initialSuppliers);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<SupplierForm>(emptyForm);
   const [deleting, setDeleting] = useState<Supplier | null>(null);
+  const [supplierPurchases, setSupplierPurchases] = useState<Purchase[]>([]);
+  const [purchasesLoading, setPurchasesLoading] = useState(false);
+  const [purchasesError, setPurchasesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getSuppliers()
+      .then(setSuppliers)
+      .catch(() => setLoadError("Unable to load suppliers. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -36,6 +50,21 @@ export default function ManagerSuppliersPage() {
       return true;
     });
   }, [suppliers, search]);
+
+  const openView = async (supplier: Supplier) => {
+    setViewing(supplier);
+    setSupplierPurchases([]);
+    setPurchasesError(null);
+    setPurchasesLoading(true);
+    try {
+      const all = await getPurchases();
+      setSupplierPurchases(all.filter((purchase) => purchase.supplier === supplier.name));
+    } catch {
+      setPurchasesError("Unable to load purchase history.");
+    } finally {
+      setPurchasesLoading(false);
+    }
+  };
 
   const openAdd = () => {
     setEditing(null);
@@ -49,38 +78,67 @@ export default function ManagerSuppliersPage() {
     setFormOpen(true);
   };
 
-  const saveSupplier = () => {
+  const saveSupplier = async () => {
     if (!form.name.trim()) {
       toast.show("Supplier name is required.", "error");
       return;
     }
-    if (editing) {
-      setSuppliers((current) =>
-        current.map((supplier) => (supplier.id === editing.id ? { ...supplier, ...form } : supplier))
-      );
-      toast.show(`Supplier ${form.name} updated.`);
-    } else {
-      const newSupplier: Supplier = {
-        id: `SUP-${String(suppliers.length + 1).padStart(4, "0")}`,
-        name: form.name,
-        contactPerson: form.contactPerson,
-        phone: form.phone,
-        email: form.email,
-        totalPurchases: 0,
-        outstandingAmount: 0,
-        status: form.status
-      };
-      setSuppliers((current) => [...current, newSupplier]);
-      toast.show(`Supplier ${form.name} added.`);
+    if (!form.phone.trim()) {
+      toast.show("Supplier phone is required.", "error");
+      return;
     }
-    setFormOpen(false);
+    const name = form.name.trim();
+    const duplicate = suppliers.some(
+      (supplier) => supplier.name.toLowerCase() === name.toLowerCase() && supplier.id !== editing?.id
+    );
+    if (duplicate) {
+      toast.show(`A supplier named "${name}" already exists.`, "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateSupplier(editing.id, {
+          name,
+          contactPerson: form.contactPerson.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          status: form.status === "Active"
+        });
+        toast.show(`Supplier ${form.name} updated.`);
+      } else {
+        await createSupplier({
+          name: form.name.trim(),
+          contactPerson: form.contactPerson.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim()
+        });
+        toast.show(`Supplier ${form.name} added.`);
+      }
+      setFormOpen(false);
+      const data = await getSuppliers();
+      setSuppliers(data);
+    } catch {
+      toast.show("Failed to save supplier. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleting) return;
-    setSuppliers((current) => current.filter((supplier) => supplier.id !== deleting.id));
-    toast.show(`Supplier ${deleting.name} deleted.`);
-    setDeleting(null);
+    setSaving(true);
+    try {
+      await deleteSupplier(deleting.id);
+      toast.show(`Supplier ${deleting.name} deleted.`);
+      setDeleting(null);
+      const data = await getSuppliers();
+      setSuppliers(data);
+    } catch {
+      toast.show("Failed to delete supplier. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -102,6 +160,9 @@ export default function ManagerSuppliersPage() {
         searchPlaceholder="Search by supplier, contact or email..."
       />
 
+      {loading && <div className="m-state">Loading suppliers...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+
       <div className="m-table-wrap">
         <div className="m-table-scroll">
           <table className="m-table">
@@ -117,46 +178,48 @@ export default function ManagerSuppliersPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((supplier) => (
-                <tr key={supplier.id}>
-                  <td>
-                    <div className="m-user-cell">
-                      <span className="m-avatar supplier-avatar"><Truck size={15} /></span>
-                      <span className="m-user-cell-name">{supplier.name}</span>
-                    </div>
-                  </td>
-                  <td>{supplier.contactPerson}</td>
-                  <td>{supplier.phone}</td>
-                  <td className="m-cell-muted">{supplier.email}</td>
-                  <td>{supplier.totalPurchases}</td>
-                  <td className="m-cell-money">{formatCurrency(supplier.outstandingAmount)}</td>
-                  <td><ManagerStatusBadge status={supplier.status} /></td>
-                  <td className="m-table-actions">
-                    <div className="supplier-actions">
-                      <button type="button" className="m-icon-btn" title="View" onClick={() => setViewing(supplier)}>
-                        <Eye size={16} />
-                      </button>
-                      <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(supplier)}>
-                        <Pencil size={16} />
-                      </button>
-                      <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(supplier)}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {filtered.map((supplier) => (
+                  <tr key={supplier.id}>
+                    <td>
+                      <div className="m-user-cell">
+                        <span className="m-avatar supplier-avatar"><Truck size={15} /></span>
+                        <span className="m-user-cell-name">{supplier.name}</span>
+                      </div>
+                    </td>
+                    <td>{supplier.contactPerson}</td>
+                    <td>{supplier.phone}</td>
+                    <td className="m-cell-muted">{supplier.email}</td>
+                    <td>{supplier.totalPurchases}</td>
+                    <td className="m-cell-money">{formatCurrency(supplier.outstandingAmount)}</td>
+                    <td><ManagerStatusBadge status={supplier.status} /></td>
+                    <td className="m-table-actions">
+                      <div className="supplier-actions">
+                        <button type="button" className="m-icon-btn" title="View" onClick={() => openView(supplier)}>
+                          <Eye size={16} />
+                        </button>
+                        <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(supplier)}>
+                          <Pencil size={16} />
+                        </button>
+                        <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(supplier)}>
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No suppliers found matching your search.</p>
           </div>
         )}
         <div className="m-table-footer">
-          <span>{filtered.length} supplier(s) shown</span>
+          <span>{loading ? "Loading..." : `${filtered.length} supplier(s) shown`}</span>
         </div>
       </div>
 
@@ -175,7 +238,39 @@ export default function ManagerSuppliersPage() {
             <div className="m-info-item"><span>Outstanding Amount</span><strong>{formatCurrency(viewing.outstandingAmount)}</strong></div>
             <div className="m-info-item"><span>Status</span><strong><ManagerStatusBadge status={viewing.status} /></strong></div>
           </div>
-          <p className="m-note">Purchase history for this supplier will be connected to the backend later.</p>
+          <h3 className="m-subsection-title">Purchase History</h3>
+          {purchasesLoading ? (
+            <div className="m-state">Loading purchase history...</div>
+          ) : purchasesError ? (
+            <div className="m-empty">{purchasesError}</div>
+          ) : supplierPurchases.length === 0 ? (
+            <div className="m-empty-state"><p>No purchases recorded for this supplier.</p></div>
+          ) : (
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Purchase</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Payment Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {supplierPurchases.map((purchase) => (
+                    <tr key={purchase.id}>
+                      <td className="m-cell-strong">{purchase.id}</td>
+                      <td>{purchase.items}</td>
+                      <td className="m-cell-money">{formatCurrency(purchase.total)}</td>
+                      <td><ManagerStatusBadge status={purchase.paymentStatus} /></td>
+                      <td className="m-cell-muted">{formatDate(purchase.date)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ManagerModal>
       )}
 
@@ -186,7 +281,7 @@ export default function ManagerSuppliersPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveSupplier}>
+              <button type="button" className="m-btn m-btn--primary" onClick={saveSupplier} disabled={saving}>
                 {editing ? "Save Changes" : "Add Supplier"}
               </button>
             </>

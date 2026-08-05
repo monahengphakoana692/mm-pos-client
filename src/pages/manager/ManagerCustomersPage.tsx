@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, ShoppingCart, Package, ReceiptText, User } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { customers as initialCustomers, formatCurrency, formatDate, type Customer } from "./mockData";
+import { formatCurrency, formatDate, type Customer, type Order, type Layby, type Payment } from "./mockData";
+import { getCustomers, createCustomer, updateCustomer, getCustomerOrders, getLaybys, getPayments } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerCustomers.css";
 
@@ -20,13 +21,32 @@ const emptyForm: CustomerForm = { name: "", phone: "", email: "", status: "Activ
 
 export default function ManagerCustomersPage() {
   const toast = useToast();
-  const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewing, setViewing] = useState<Customer | null>(null);
+  const [viewingOrders, setViewingOrders] = useState<Customer | null>(null);
+  const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [viewingLaybys, setViewingLaybys] = useState<Customer | null>(null);
+  const [customerLaybys, setCustomerLaybys] = useState<Layby[]>([]);
+  const [laybysLoading, setLaybysLoading] = useState(false);
+  const [viewingPayments, setViewingPayments] = useState<Customer | null>(null);
+  const [customerPayments, setCustomerPayments] = useState<Payment[]>([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<CustomerForm>(emptyForm);
+
+  useEffect(() => {
+    getCustomers()
+      .then(setCustomers)
+      .catch(() => setLoadError("Unable to load customers. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -54,36 +74,84 @@ export default function ManagerCustomersPage() {
     setFormOpen(true);
   };
 
-  const saveCustomer = () => {
+  const saveCustomer = async () => {
     if (!form.name.trim()) {
       toast.show("Customer name is required.", "error");
       return;
     }
-    if (editing) {
-      setCustomers((current) =>
-        current.map((customer) => (customer.id === editing.id ? { ...customer, ...form } : customer))
-      );
-      toast.show(`Customer ${form.name} updated.`);
-    } else {
-      const newCustomer: Customer = {
-        id: `CUS-${String(customers.length + 1).padStart(4, "0")}`,
-        name: form.name,
-        phone: form.phone,
-        email: form.email,
-        totalPurchases: 0,
-        outstandingBalance: 0,
-        status: form.status,
-        registrationDate: "2026-08-04"
-      };
-      setCustomers((current) => [...current, newCustomer]);
-      toast.show(`Customer ${form.name} registered.`);
+    const nameParts = form.name.trim().split(/\s+/);
+    const firstName = nameParts[0] ?? "";
+    const lastName = nameParts.slice(1).join(" ") || "";
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateCustomer(editing.id, {
+          firstName,
+          lastName,
+          phone: form.phone,
+          email: form.email,
+          status: form.status === "Active"
+        });
+        toast.show(`Customer ${form.name} updated.`);
+      } else {
+        await createCustomer({
+          firstName,
+          lastName,
+          phone: form.phone,
+          email: form.email
+        });
+        toast.show(`Customer ${form.name} registered.`);
+      }
+      const refreshed = await getCustomers();
+      setCustomers(refreshed);
+      setFormOpen(false);
+    } catch (error) {
+      toast.show("Unable to save customer. Please check the details and try again.", "error");
+    } finally {
+      setSaving(false);
     }
-    setFormOpen(false);
   };
 
-  const showCustomerData = (customer: Customer, kind: string) => {
-    setViewing(customer);
-    toast.show(`${kind} for ${customer.name} will be connected to the backend later.`, "info");
+  const showLaybys = async (customer: Customer) => {
+    setViewingLaybys(customer);
+    setCustomerLaybys([]);
+    setLaybysLoading(true);
+    try {
+      const all = await getLaybys();
+      setCustomerLaybys(all.filter((layby) => layby.customer === customer.name));
+    } catch {
+      toast.show("Unable to load laybys for this customer.", "error");
+    } finally {
+      setLaybysLoading(false);
+    }
+  };
+
+  const showPayments = async (customer: Customer) => {
+    setViewingPayments(customer);
+    setCustomerPayments([]);
+    setPaymentsLoading(true);
+    try {
+      const all = await getPayments();
+      setCustomerPayments(all.filter((payment) => payment.customer === customer.name));
+    } catch {
+      toast.show("Unable to load payments for this customer.", "error");
+    } finally {
+      setPaymentsLoading(false);
+    }
+  };
+
+  const showOrders = async (customer: Customer) => {
+    setViewingOrders(customer);
+    setCustomerOrders([]);
+    setOrdersLoading(true);
+    try {
+      const orders = await getCustomerOrders(customer.id);
+      setCustomerOrders(orders);
+    } catch {
+      toast.show("Unable to load orders for this customer.", "error");
+    } finally {
+      setOrdersLoading(false);
+    }
   };
 
   return (
@@ -111,6 +179,9 @@ export default function ManagerCustomersPage() {
           <option value="Inactive">Inactive</option>
         </select>
       </ManagerFilterBar>
+
+      {loading && <div className="m-state">Loading customers...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -152,13 +223,13 @@ export default function ManagerCustomersPage() {
                       <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(customer)}>
                         <Pencil size={16} />
                       </button>
-                      <button type="button" className="m-icon-btn" title="View Orders" onClick={() => showCustomerData(customer, "Orders")}>
+                      <button type="button" className="m-icon-btn" title="View Orders" onClick={() => showOrders(customer)}>
                         <ShoppingCart size={16} />
                       </button>
-                      <button type="button" className="m-icon-btn" title="View Laybys" onClick={() => showCustomerData(customer, "Laybys")}>
+                      <button type="button" className="m-icon-btn" title="View Laybys" onClick={() => showLaybys(customer)}>
                         <Package size={16} />
                       </button>
-                      <button type="button" className="m-icon-btn" title="View Payments" onClick={() => showCustomerData(customer, "Payments")}>
+                      <button type="button" className="m-icon-btn" title="View Payments" onClick={() => showPayments(customer)}>
                         <ReceiptText size={16} />
                       </button>
                     </div>
@@ -168,7 +239,7 @@ export default function ManagerCustomersPage() {
             </tbody>
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No customers found matching your filters.</p>
           </div>
@@ -207,7 +278,147 @@ export default function ManagerCustomersPage() {
             <div className="m-info-item"><span>Total Purchases</span><strong>{viewing.totalPurchases}</strong></div>
             <div className="m-info-item"><span>Outstanding Balance</span><strong>{formatCurrency(viewing.outstandingBalance)}</strong></div>
           </div>
-          <p className="m-note">Full purchase, order, layby and payment history will be connected to the backend later.</p>
+          <p className="m-note">Customer purchase history can be viewed via the orders icon on each customer row.</p>
+        </ManagerModal>
+      )}
+
+      {viewingOrders && (
+        <ManagerModal
+          title={`Orders — ${viewingOrders.name}`}
+          onClose={() => setViewingOrders(null)}
+          size="lg"
+          footer={
+            <button type="button" className="m-btn m-btn--primary" onClick={() => setViewingOrders(null)}>Close</button>
+          }
+        >
+          {ordersLoading ? (
+            <div className="m-state">Loading orders...</div>
+          ) : customerOrders.length === 0 ? (
+            <div className="m-empty-state">
+              <p>No orders found for this customer.</p>
+            </div>
+          ) : (
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Order Number</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Created By</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customerOrders.map((order) => (
+                    <tr key={order.id}>
+                      <td className="m-cell-strong">{order.id}</td>
+                      <td className="m-cell-muted">{formatDate(order.date)}</td>
+                      <td>{order.items}</td>
+                      <td className="m-cell-money">{formatCurrency(order.total)}</td>
+                      <td><ManagerStatusBadge status={order.status} /></td>
+                      <td>{order.createdBy}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ManagerModal>
+      )}
+
+      {viewingLaybys && (
+        <ManagerModal
+          title={`Laybys — ${viewingLaybys.name}`}
+          onClose={() => setViewingLaybys(null)}
+          size="lg"
+          footer={
+            <button type="button" className="m-btn m-btn--primary" onClick={() => setViewingLaybys(null)}>Close</button>
+          }
+        >
+          {laybysLoading ? (
+            <div className="m-state">Loading laybys...</div>
+          ) : customerLaybys.length === 0 ? (
+            <div className="m-empty-state">
+              <p>No laybys found for this customer.</p>
+            </div>
+          ) : (
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Layby ID</th>
+                    <th>Total</th>
+                    <th>Deposit</th>
+                    <th>Balance</th>
+                    <th>Expiry</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customerLaybys.map((layby) => (
+                    <tr key={layby.id}>
+                      <td className="m-cell-strong">{layby.id}</td>
+                      <td className="m-cell-money">{formatCurrency(layby.totalAmount)}</td>
+                      <td className="m-cell-money">{formatCurrency(layby.deposit)}</td>
+                      <td className="m-cell-money">{formatCurrency(layby.balance)}</td>
+                      <td className="m-cell-muted">{formatDate(layby.expiryDate)}</td>
+                      <td><ManagerStatusBadge status={layby.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ManagerModal>
+      )}
+
+      {viewingPayments && (
+        <ManagerModal
+          title={`Payments — ${viewingPayments.name}`}
+          onClose={() => setViewingPayments(null)}
+          size="lg"
+          footer={
+            <button type="button" className="m-btn m-btn--primary" onClick={() => setViewingPayments(null)}>Close</button>
+          }
+        >
+          {paymentsLoading ? (
+            <div className="m-state">Loading payments...</div>
+          ) : customerPayments.length === 0 ? (
+            <div className="m-empty-state">
+              <p>No payments found for this customer.</p>
+            </div>
+          ) : (
+            <div className="m-table-scroll">
+              <table className="m-table">
+                <thead>
+                  <tr>
+                    <th>Payment ID</th>
+                    <th>Reference</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Type</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customerPayments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td className="m-cell-strong">{payment.id}</td>
+                      <td>{payment.reference}</td>
+                      <td className="m-cell-money">{formatCurrency(payment.amount)}</td>
+                      <td>{payment.method}</td>
+                      <td>{payment.type}</td>
+                      <td className="m-cell-muted">{formatDate(payment.date)}</td>
+                      <td><ManagerStatusBadge status={payment.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ManagerModal>
       )}
 
@@ -218,7 +429,7 @@ export default function ManagerCustomersPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveCustomer}>
+              <button type="button" className="m-btn m-btn--primary" onClick={saveCustomer} disabled={saving}>
                 {editing ? "Save Changes" : "Add Customer"}
               </button>
             </>

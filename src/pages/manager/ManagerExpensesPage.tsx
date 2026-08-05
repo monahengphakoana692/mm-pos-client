@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, CircleDollarSign, CalendarDays, PiggyBank } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { expenses as initialExpenses, expenseCategories, paymentMethods, formatCurrency, formatDate, type Expense } from "./mockData";
+import { expenseCategories, formatCurrency, formatDate, type Expense } from "./mockData";
+import { getExpenses, createExpense, deleteExpense } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerExpenses.css";
 
@@ -13,23 +14,35 @@ type ExpenseForm = {
   description: string;
   category: string;
   amount: string;
-  paymentMethod: string;
 };
 
-const emptyForm: ExpenseForm = { description: "", category: "Rent", amount: "", paymentMethod: "Cash" };
+const emptyForm: ExpenseForm = { description: "", category: "Rent", amount: "" };
 
 export default function ManagerExpensesPage() {
   const toast = useToast();
-  const [expenses, setExpenses] = useState<Expense[]>(initialExpenses);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<ExpenseForm>(emptyForm);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
+  useEffect(() => {
+    getExpenses()
+      .then(setExpenses)
+      .catch(() => setLoadError("Unable to load expenses. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
   const summary = useMemo(() => {
-    const today = expenses.filter((expense) => expense.date === "2026-08-04").reduce((sum, expense) => sum + expense.amount, 0);
-    const month = expenses.filter((expense) => expense.date.startsWith("2026-08")).reduce((sum, expense) => sum + expense.amount, 0);
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const monthPrefix = todayStr.slice(0, 7);
+    const today = expenses.filter((expense) => expense.date === todayStr).reduce((sum, expense) => sum + expense.amount, 0);
+    const month = expenses.filter((expense) => expense.date.startsWith(monthPrefix)).reduce((sum, expense) => sum + expense.amount, 0);
     const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
     return { today, month, total };
   }, [expenses]);
@@ -54,31 +67,49 @@ export default function ManagerExpensesPage() {
     setCategoryFilter("all");
   };
 
-  const createExpense = () => {
+  const recordExpense = async () => {
     if (!form.description.trim()) {
       toast.show("Expense description is required.", "error");
       return;
     }
-    const newExpense: Expense = {
-      id: `EXP-${Math.floor(9000 + Math.random() * 900)}`,
-      description: form.description,
-      category: form.category,
-      amount: Number(form.amount) || 0,
-      paymentMethod: form.paymentMethod as Expense["paymentMethod"],
-      recordedBy: "Manager",
-      date: "2026-08-04"
-    };
-    setExpenses((current) => [newExpense, ...current]);
-    toast.show(`Expense of ${formatCurrency(newExpense.amount)} recorded.`);
-    setFormOpen(false);
-    setForm(emptyForm);
+    if (!(Number(form.amount) > 0)) {
+      toast.show("Enter a valid amount.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      await createExpense({
+        title: form.description.trim(),
+        category: form.category,
+        amount: Number(form.amount),
+        expenseDate: new Date().toISOString()
+      });
+      toast.show(`Expense of ${formatCurrency(Number(form.amount))} recorded.`);
+      setFormOpen(false);
+      setForm(emptyForm);
+      const data = await getExpenses();
+      setExpenses(data);
+    } catch {
+      toast.show("Failed to record expense. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleting) return;
-    setExpenses((current) => current.filter((expense) => expense.id !== deleting.id));
-    toast.show(`Expense ${deleting.id} deleted.`);
-    setDeleting(null);
+    setSaving(true);
+    try {
+      await deleteExpense(deleting.id);
+      toast.show(`Expense ${deleting.id} deleted.`);
+      setDeleting(null);
+      const data = await getExpenses();
+      setExpenses(data);
+    } catch {
+      toast.show("Failed to delete expense. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -122,6 +153,9 @@ export default function ManagerExpensesPage() {
         </select>
       </ManagerFilterBar>
 
+      {loading && <div className="m-state">Loading expenses...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+
       <div className="m-table-wrap">
         <div className="m-table-scroll">
           <table className="m-table">
@@ -137,33 +171,35 @@ export default function ManagerExpensesPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((expense) => (
-                <tr key={expense.id}>
-                  <td className="m-cell-strong">{expense.id}</td>
-                  <td>{expense.description}</td>
-                  <td><ManagerStatusBadge status={expense.category} /></td>
-                  <td className="m-cell-money">{formatCurrency(expense.amount)}</td>
-                  <td>{expense.paymentMethod}</td>
-                  <td>{expense.recordedBy}</td>
-                  <td className="m-cell-muted">{formatDate(expense.date)}</td>
-                  <td className="m-table-actions">
-                    <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(expense)}>
-                      <Trash2 size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {filtered.map((expense) => (
+                  <tr key={expense.id}>
+                    <td className="m-cell-strong">{expense.id}</td>
+                    <td>{expense.description}</td>
+                    <td><ManagerStatusBadge status={expense.category} /></td>
+                    <td className="m-cell-money">{formatCurrency(expense.amount)}</td>
+                    <td>{expense.paymentMethod}</td>
+                    <td>{expense.recordedBy}</td>
+                    <td className="m-cell-muted">{formatDate(expense.date)}</td>
+                    <td className="m-table-actions">
+                      <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(expense)}>
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No expenses found matching your filters.</p>
           </div>
         )}
         <div className="m-table-footer">
-          <span>{filtered.length} expense(s) shown</span>
+          <span>{loading ? "Loading..." : `${filtered.length} expense(s) shown`}</span>
         </div>
       </div>
 
@@ -174,7 +210,7 @@ export default function ManagerExpensesPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={createExpense}>Record Expense</button>
+              <button type="button" className="m-btn m-btn--primary" onClick={recordExpense} disabled={saving}>Record Expense</button>
             </>
           }
         >
@@ -195,16 +231,7 @@ export default function ManagerExpensesPage() {
               <label htmlFor="expense-amount">Amount</label>
               <input id="expense-amount" className="m-input" type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} placeholder="0.00" />
             </div>
-            <div className="m-field m-field--full">
-              <label htmlFor="expense-method">Payment method</label>
-              <select id="expense-method" className="m-select-input" value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}>
-                {paymentMethods.map((method) => (
-                  <option key={method} value={method}>{method}</option>
-                ))}
-              </select>
-            </div>
           </div>
-          <p className="m-note">Expense recording will be connected to the backend later. For now this updates local state only.</p>
         </ManagerModal>
       )}
 

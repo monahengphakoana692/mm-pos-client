@@ -1,8 +1,12 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { Search, X, ArrowLeft, Wallet, Receipt, CircleCheck } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import "./css/PaymentPage.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import ManagerStatusBadge from "../manager/components/ManagerStatusBadge";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 type Customer = {
     customerId: number;
@@ -42,6 +46,7 @@ type PaymentType = "ORDER" | "LAYBY";
 export default function PaymentPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [customers, setCustomers] = useState<Customer[]>([]);
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -56,11 +61,10 @@ export default function PaymentPage() {
     const [reference, setReference] = useState("");
     const [notes, setNotes] = useState("");
 
-    const [message, setMessage] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    
+
     const searchInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -104,12 +108,12 @@ export default function PaymentPage() {
                     // 3. Status should be PENDING, IN_PROGRESS, or READY
                     const validStatuses = ["PENDING", "IN_PROGRESS", "READY"];
                     const ordersWithBalance = response.data.data.filter(
-                        (order: Order) => 
-                            Number(order.balance) > 0 && 
+                        (order: Order) =>
+                            Number(order.balance) > 0 &&
                             validStatuses.includes(order.status)
                     );
                     setOrders(ordersWithBalance);
-                    
+
                     // Log for debugging
                     console.log(`Found ${ordersWithBalance.length} orders with balance for customer`);
                 }
@@ -121,8 +125,8 @@ export default function PaymentPage() {
                     // 1. Must have balance > 0
                     // 2. Status must be ACTIVE
                     const laybysWithBalance = response.data.data.laybys.filter(
-                        (layby: Layby) => 
-                            Number(layby.balance) > 0 && 
+                        (layby: Layby) =>
+                            Number(layby.balance) > 0 &&
                             layby.status === "ACTIVE"
                     );
                     setLaybys(laybysWithBalance);
@@ -142,7 +146,7 @@ export default function PaymentPage() {
     const filteredCustomers = useMemo(() => {
         if (!searchTerm.trim()) return [];
         const keyword = searchTerm.toLowerCase();
-        return customers.filter(customer => 
+        return customers.filter(customer =>
             `${customer.firstName} ${customer.lastName}`.toLowerCase().includes(keyword) ||
             customer.phone.includes(keyword) ||
             customer.email?.toLowerCase().includes(keyword)
@@ -172,38 +176,39 @@ export default function PaymentPage() {
         setPaymentAmount(balance);
     };
 
+    const notifyError = (message: string) => toast.show(message, "error");
+
     const handlePayment = async () => {
-        setMessage("");
         setError("");
 
         if (!user) {
-            setError("You are not logged in.");
+            notifyError("You are not logged in.");
             return;
         }
 
         if (!selectedCustomer) {
-            setError("Please select a customer.");
+            notifyError("Please select a customer.");
             return;
         }
 
         if (!selectedItem) {
-            setError("Please select an item to pay for.");
+            notifyError("Please select an item to pay for.");
             return;
         }
 
         if (paymentAmount <= 0) {
-            setError("Payment amount must be greater than zero.");
+            notifyError("Payment amount must be greater than zero.");
             return;
         }
 
         const balance = "balance" in selectedItem ? Number(selectedItem.balance) : Number((selectedItem as Order).balance);
         if (paymentAmount > balance) {
-            setError(`Payment amount (${paymentAmount}) exceeds balance (${balance}).`);
+            notifyError(`Payment amount (${paymentAmount}) exceeds balance (${balance}).`);
             return;
         }
 
         if (!paymentMethod) {
-            setError("Please select a payment method.");
+            notifyError("Please select a payment method.");
             return;
         }
 
@@ -230,7 +235,7 @@ export default function PaymentPage() {
             const response = await api.post(endpoint, paymentData);
 
             if (response.data.success) {
-                setMessage(`${paymentType} payment processed successfully!`);
+                toast.show(`${paymentType} payment processed successfully!`);
                 await loadCustomerItems();
                 setSelectedItem(null);
                 setPaymentAmount(0);
@@ -263,312 +268,309 @@ export default function PaymentPage() {
         });
     };
 
-    const getStatusBadgeClass = (status: string) => {
-        switch (status.toUpperCase()) {
-            case 'PENDING':
-                return 'status-badge pending';
-            case 'IN_PROGRESS':
-                return 'status-badge in-progress';
-            case 'READY':
-                return 'status-badge ready';
-            case 'DELIVERED':
-                return 'status-badge delivered';
-            case 'CANCELLED':
-                return 'status-badge cancelled';
-            case 'ACTIVE':
-                return 'status-badge active';
-            case 'COMPLETED':
-                return 'status-badge completed';
-            case 'EXPIRED':
-                return 'status-badge expired';
-            default:
-                return 'status-badge';
-        }
-    };
-
     const goBack = () => {
         navigate("/cashier");
     };
 
+    const selectedStyle = (isSelected: boolean): React.CSSProperties =>
+        isSelected ? { borderColor: "#2563eb", boxShadow: "0 0 0 3px rgba(37, 99, 235, 0.15)" } : {};
+
     return (
-        <div className="payment-page">
-            <div className="payment-container">
-                <div className="payment-header">
-                    <div className="header-left">
-                        <button className="back-btn" onClick={goBack}>
-                            ← Back
-                        </button>
-                        <h2>Process Payment</h2>
-                    </div>
-                </div>
+        <>
+            <ManagerPageHeader
+                title="Process Payment"
+                subtitle="Record a payment against a customer order or layby."
+                actions={
+                    <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={goBack}>
+                        <ArrowLeft size={16} />
+                        Dashboard
+                    </button>
+                }
+            />
 
-                {message && <div className="success-message">{message}</div>}
-                {error && <div className="error-message">{error}</div>}
-
-                {/* Customer Selection with Search */}
-                <div className="payment-form">
-                    <div className="form-row">
-                        <div className="form-group customer-search-group">
-                            <label>Customer *</label>
-                            <div className="search-wrapper">
-                                <input
-                                    ref={searchInputRef}
-                                    type="text"
-                                    placeholder="Search by name, phone, or email..."
-                                    value={searchTerm}
-                                    onChange={(e) => {
-                                        setSearchTerm(e.target.value);
-                                        setShowResults(true);
-                                        if (!e.target.value) {
-                                            clearCustomer();
-                                        }
-                                    }}
-                                    onFocus={() => setShowResults(true)}
-                                    onBlur={() => {
-                                        setTimeout(() => setShowResults(false), 200);
-                                    }}
-                                    className="customer-search-input"
-                                />
-                                {selectedCustomer && (
-                                    <button 
-                                        className="clear-customer-btn"
-                                        onClick={clearCustomer}
-                                        type="button"
-                                    >
-                                        ✕
-                                    </button>
-                                )}
-                                {showResults && searchTerm && filteredCustomers.length > 0 && (
-                                    <div className="search-results">
-                                        {filteredCustomers.map(customer => (
-                                            <div
-                                                key={customer.customerId}
-                                                className="search-item"
-                                                onMouseDown={() => selectCustomer(customer)}
-                                            >
-                                                <strong>{customer.firstName} {customer.lastName}</strong>
-                                                <br />
-                                                <span className="customer-phone">📞 {customer.phone}</span>
-                                                {customer.email && (
-                                                    <span className="customer-email">✉️ {customer.email}</span>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                {showResults && searchTerm && filteredCustomers.length === 0 && (
-                                    <div className="search-results no-results">
-                                        <p>No customers found.</p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="form-group">
-                            <label>Paying For *</label>
-                            <select
-                                value={paymentType}
+            {/* Customer Selection */}
+            <div className="m-card">
+                <h3 className="m-card-header">Customer & Payment Type</h3>
+                <div className="m-form-grid">
+                    <div className="m-field">
+                        <label htmlFor="customerSearch">Customer *</label>
+                        <div className="m-search" style={{ background: "#ffffff", gap: "0.5rem" }}>
+                            <Search size={16} />
+                            <input
+                                id="customerSearch"
+                                ref={searchInputRef}
+                                type="text"
+                                placeholder="Search by name, phone, or email..."
+                                value={searchTerm}
                                 onChange={(e) => {
-                                    setPaymentType(e.target.value as PaymentType);
-                                    setSelectedItem(null);
-                                    setPaymentAmount(0);
-                                    if (selectedCustomer) {
-                                        loadCustomerItems();
+                                    setSearchTerm(e.target.value);
+                                    setShowResults(true);
+                                    if (!e.target.value) {
+                                        clearCustomer();
                                     }
                                 }}
-                            >
-                                <option value="ORDER">Order</option>
-                                <option value="LAYBY">Layby</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Selected Customer Info */}
-                    {selectedCustomer && (
-                        <div className="selected-customer-info">
-                            <span className="customer-name">
-                                {selectedCustomer.firstName} {selectedCustomer.lastName}
-                            </span>
-                            <span className="customer-phone">📞 {selectedCustomer.phone}</span>
-                            {selectedCustomer.email && (
-                                <span className="customer-email">✉️ {selectedCustomer.email}</span>
+                                onFocus={() => setShowResults(true)}
+                                onBlur={() => {
+                                    setTimeout(() => setShowResults(false), 200);
+                                }}
+                            />
+                            {selectedCustomer && (
+                                <button
+                                    type="button"
+                                    className="m-icon-btn"
+                                    onClick={clearCustomer}
+                                    aria-label="Clear customer"
+                                >
+                                    <X size={14} />
+                                </button>
                             )}
                         </div>
-                    )}
-                </div>
-
-                {/* Items List */}
-                {selectedCustomer && (
-                    <div className="items-section">
-                        <h3>
-                            {paymentType === "ORDER" ? "Orders" : "Laybys"} with Balance
-                        </h3>
-
-                        {loading ? (
-                            <div className="loading-state">
-                                <p>Loading {paymentType === "ORDER" ? "orders" : "laybys"}...</p>
+                        {showResults && searchTerm && filteredCustomers.length > 0 && (
+                            <div className="m-card" style={{ padding: "0.5rem", marginTop: "0.35rem" }}>
+                                {filteredCustomers.map(customer => (
+                                    <button
+                                        key={customer.customerId}
+                                        type="button"
+                                        style={{ display: "block", width: "100%", textAlign: "left", padding: "0.5rem", background: "transparent", border: "none", cursor: "pointer", borderRadius: "8px" }}
+                                        className="m-user-cell"
+                                        onMouseDown={() => selectCustomer(customer)}
+                                    >
+                                        <span className="m-avatar">
+                                            {(customer.firstName.charAt(0) + customer.lastName.charAt(0)).toUpperCase()}
+                                        </span>
+                                        <span>
+                                            <span className="m-user-cell-name">{customer.firstName} {customer.lastName}</span>
+                                            <span className="m-cell-muted"> {customer.phone}</span>
+                                        </span>
+                                    </button>
+                                ))}
                             </div>
-                        ) : (
-                            <div className="items-list">
-                                {paymentType === "ORDER" ? (
-                                    orders.length === 0 ? (
-                                        <p className="empty-state">
-                                            No orders with balance 9 found for this customer.
-                                            <br />
-                                            <small>Orders must have balance &gt; 0 and be in PENDING, IN_PROGRESS, or READY status.</small>
-                                        </p>
-                                    ) : (
-                                        orders.map(order => (
-                                            <div
-                                                key={order.orderId}
-                                                className={`item-card ${selectedItem?.orderId === order.orderId ? 'selected' : ''}`}
-                                                onClick={() => handleSelectItem(order)}
-                                            >
-                                                <div className="item-header">
-                                                    <strong>{order.orderNumber}</strong>
-                                                    <span className={`status-badge ${getStatusBadgeClass(order.status)}`}>
-                                                        {order.status}
-                                                    </span>
-                                                </div>
-                                                <div className="item-details">
-                                                    <span>Total: {formatCurrency(order.total)}</span>
-                                                    <span>Deposit: {formatCurrency(order.deposit)}</span>
-                                                    <span className="balance">Balance: {formatCurrency(order.balance)}</span>
-                                                </div>
-                                                <div className="item-date">
-                                                    {formatDate(order.createdAt)}
-                                                </div>
-                                            </div>
-                                        ))
-                                    )
-                                ) : (
-                                    laybys.length === 0 ? (
-                                        <p className="empty-state">
-                                            No active laybys with balance found for this customer.
-                                            <br />
-                                            <small>Laybys must have balance &gt; 0 and be in ACTIVE status.</small>
-                                        </p>
-                                    ) : (
-                                        laybys.map(layby => (
-                                            <div
-                                                key={layby.laybyId}
-                                                className={`item-card ${selectedItem?.laybyId === layby.laybyId ? 'selected' : ''}`}
-                                                onClick={() => handleSelectItem(layby)}
-                                            >
-                                                <div className="item-header">
-                                                    <strong>{layby.laybyNumber}</strong>
-                                                    <span className={`status-badge ${getStatusBadgeClass(layby.status)}`}>
-                                                        {layby.status}
-                                                    </span>
-                                                </div>
-                                                <div className="item-details">
-                                                    <span>Total: {formatCurrency(layby.totalAmount)}</span>
-                                                    <span>Deposit: {formatCurrency(layby.deposit)}</span>
-                                                    <span className="balance">Balance: {formatCurrency(layby.balance)}</span>
-                                                </div>
-                                                <div className="item-date">
-                                                    Expires: {formatDate(layby.expiryDate)}
-                                                </div>
-                                            </div>
-                                        ))
-                                    )
+                        )}
+                        {showResults && searchTerm && filteredCustomers.length === 0 && (
+                            <div className="m-card" style={{ padding: "0.75rem", marginTop: "0.35rem" }}>
+                                <p className="m-cell-muted">No customers found.</p>
+                            </div>
+                        )}
+                        {selectedCustomer && (
+                            <div className="m-detail-rows">
+                                <div className="m-detail-row"><span>Customer</span><span>{selectedCustomer.firstName} {selectedCustomer.lastName}</span></div>
+                                <div className="m-detail-row"><span>Phone</span><span>{selectedCustomer.phone}</span></div>
+                                {selectedCustomer.email && (
+                                    <div className="m-detail-row"><span>Email</span><span>{selectedCustomer.email}</span></div>
                                 )}
                             </div>
                         )}
                     </div>
-                )}
 
-                {/* Payment Details */}
-                {selectedItem && (
-                    <div className="payment-details">
-                        <h3>Payment Details</h3>
-                        
-                        <div className="payment-info">
-                            <div className="info-row">
-                                <span className="label">Item:</span>
-                                <span className="value">
-                                    {paymentType === "ORDER" 
-                                        ? (selectedItem as Order).orderNumber 
-                                        : (selectedItem as Layby).laybyNumber}
-                                </span>
-                            </div>
-                            <div className="info-row">
-                                <span className="label">Total Amount:</span>
-                                <span className="value">
-                                    {paymentType === "ORDER" 
-                                        ? formatCurrency((selectedItem as Order).total)
-                                        : formatCurrency((selectedItem as Layby).totalAmount)}
-                                </span>
-                            </div>
-                            <div className="info-row">
-                                <span className="label">Balance:</span>
-                                <span className="value balance-amount">
-                                    {paymentType === "ORDER" 
-                                        ? formatCurrency((selectedItem as Order).balance)
-                                        : formatCurrency((selectedItem as Layby).balance)}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label>Payment Amount *</label>
-                                <input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={paymentAmount}
-                                    onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                                    placeholder="Enter amount"
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label>Payment Method *</label>
-                                <select
-                                    value={paymentMethod}
-                                    onChange={(e) => setPaymentMethod(e.target.value)}
-                                >
-                                    <option value="CASH">Cash</option>
-                                    <option value="CARD">Card</option>
-                                    <option value="MOBILE_MONEY">Mobile Money</option>
-                                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label>Reference (Optional)</label>
-                                <input
-                                    type="text"
-                                    value={reference}
-                                    onChange={(e) => setReference(e.target.value)}
-                                    placeholder="Reference number"
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label>Notes (Optional)</label>
-                                <input
-                                    type="text"
-                                    value={notes}
-                                    onChange={(e) => setNotes(e.target.value)}
-                                    placeholder="Payment notes"
-                                />
-                            </div>
-                        </div>
-
-                        <button
-                            className="process-btn"
-                            onClick={handlePayment}
-                            disabled={submitting || !selectedItem || paymentAmount <= 0}
+                    <div className="m-field">
+                        <label htmlFor="paymentType">Paying For *</label>
+                        <select
+                            id="paymentType"
+                            className="m-select-input"
+                            value={paymentType}
+                            onChange={(e) => {
+                                setPaymentType(e.target.value as PaymentType);
+                                setSelectedItem(null);
+                                setPaymentAmount(0);
+                                if (selectedCustomer) {
+                                    loadCustomerItems();
+                                }
+                            }}
                         >
-                            {submitting ? "Processing..." : "Process Payment"}
-                        </button>
+                            <option value="ORDER">Order</option>
+                            <option value="LAYBY">Layby</option>
+                        </select>
                     </div>
-                )}
+                </div>
             </div>
-        </div>
+
+            {/* Items List */}
+            {selectedCustomer && (
+                <div className="m-card">
+                    <h3 className="m-card-header">
+                        {paymentType === "ORDER" ? "Orders" : "Laybys"} with Balance
+                    </h3>
+
+                    {loading ? (
+                        <div className="m-loading">
+                            <span className="m-spinner" />
+                            <p>Loading {paymentType === "ORDER" ? "orders" : "laybys"}...</p>
+                        </div>
+                    ) : (
+                        <div style={{ display: "grid", gap: "0.75rem" }}>
+                            {paymentType === "ORDER" ? (
+                                orders.length === 0 ? (
+                                    <div className="m-empty-state">
+                                        <Receipt size={32} />
+                                        <p>No orders with balance found for this customer.</p>
+                                        <p className="m-cell-muted">Orders must have balance &gt; 0 and be in PENDING, IN_PROGRESS, or READY status.</p>
+                                    </div>
+                                ) : (
+                                    orders.map(order => (
+                                        <button
+                                            key={order.orderId}
+                                            type="button"
+                                            className="m-card"
+                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle(selectedItem?.orderId === order.orderId) }}
+                                            onClick={() => handleSelectItem(order)}
+                                        >
+                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                                                <strong className="m-user-cell-name">{order.orderNumber}</strong>
+                                                <ManagerStatusBadge status={order.status} />
+                                            </div>
+                                            <div className="m-detail-rows">
+                                                <div className="m-detail-row"><span>Total</span><span>{formatCurrency(order.total)}</span></div>
+                                                <div className="m-detail-row"><span>Deposit</span><span>{formatCurrency(order.deposit)}</span></div>
+                                                <div className="m-detail-row"><span>Balance</span><span>{formatCurrency(order.balance)}</span></div>
+                                            </div>
+                                            <div className="m-cell-muted" style={{ marginTop: "0.5rem" }}>{formatDate(order.createdAt)}</div>
+                                        </button>
+                                    ))
+                                )
+                            ) : (
+                                laybys.length === 0 ? (
+                                    <div className="m-empty-state">
+                                        <Wallet size={32} />
+                                        <p>No active laybys with balance found for this customer.</p>
+                                        <p className="m-cell-muted">Laybys must have balance &gt; 0 and be in ACTIVE status.</p>
+                                    </div>
+                                ) : (
+                                    laybys.map(layby => (
+                                        <button
+                                            key={layby.laybyId}
+                                            type="button"
+                                            className="m-card"
+                                            style={{ textAlign: "left", cursor: "pointer", ...selectedStyle(selectedItem?.laybyId === layby.laybyId) }}
+                                            onClick={() => handleSelectItem(layby)}
+                                        >
+                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                                                <strong className="m-user-cell-name">{layby.laybyNumber}</strong>
+                                                <ManagerStatusBadge status={layby.status} />
+                                            </div>
+                                            <div className="m-detail-rows">
+                                                <div className="m-detail-row"><span>Total</span><span>{formatCurrency(layby.totalAmount)}</span></div>
+                                                <div className="m-detail-row"><span>Deposit</span><span>{formatCurrency(layby.deposit)}</span></div>
+                                                <div className="m-detail-row"><span>Balance</span><span>{formatCurrency(layby.balance)}</span></div>
+                                            </div>
+                                            <div className="m-cell-muted" style={{ marginTop: "0.5rem" }}>Expires: {formatDate(layby.expiryDate)}</div>
+                                        </button>
+                                    ))
+                                )
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* Payment Details */}
+            <div className="m-card">
+                <h3 className="m-card-header">Payment Details</h3>
+
+                {selectedItem ? (
+                <>
+                    <div className="m-detail-rows">
+                        <div className="m-detail-row">
+                            <span>Item</span>
+                            <span>
+                                {paymentType === "ORDER"
+                                    ? (selectedItem as Order).orderNumber
+                                    : (selectedItem as Layby).laybyNumber}
+                            </span>
+                        </div>
+                        <div className="m-detail-row">
+                            <span>Total Amount</span>
+                            <span>
+                                {paymentType === "ORDER"
+                                    ? formatCurrency((selectedItem as Order).total)
+                                    : formatCurrency((selectedItem as Layby).totalAmount)}
+                            </span>
+                        </div>
+                        <div className="m-detail-row">
+                            <span>Balance</span>
+                            <span>
+                                {paymentType === "ORDER"
+                                    ? formatCurrency((selectedItem as Order).balance)
+                                    : formatCurrency((selectedItem as Layby).balance)}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="m-form-grid" style={{ marginTop: "1rem" }}>
+                        <div className="m-field">
+                            <label htmlFor="paymentAmount">Payment Amount *</label>
+                            <input
+                                id="paymentAmount"
+                                className="m-input"
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={paymentAmount}
+                                onChange={(e) => setPaymentAmount(Number(e.target.value))}
+                                placeholder="Enter amount"
+                            />
+                        </div>
+
+                        <div className="m-field">
+                            <label htmlFor="paymentMethod">Payment Method *</label>
+                            <select
+                                id="paymentMethod"
+                                className="m-select-input"
+                                value={paymentMethod}
+                                onChange={(e) => setPaymentMethod(e.target.value)}
+                            >
+                                <option value="CASH">Cash</option>
+                                <option value="CARD">Card</option>
+                                <option value="MOBILE_MONEY">Mobile Money</option>
+                                <option value="BANK_TRANSFER">Bank Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="m-form-grid" style={{ marginTop: "1rem" }}>
+                        <div className="m-field">
+                            <label htmlFor="reference">Reference (Optional)</label>
+                            <input
+                                id="reference"
+                                className="m-input"
+                                type="text"
+                                value={reference}
+                                onChange={(e) => setReference(e.target.value)}
+                                placeholder="Reference number"
+                            />
+                        </div>
+
+                        <div className="m-field">
+                            <label htmlFor="notes">Notes (Optional)</label>
+                            <input
+                                id="notes"
+                                className="m-input"
+                                type="text"
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                                placeholder="Payment notes"
+                            />
+                        </div>
+                    </div>
+
+                    {error && (
+                        <p className="m-note" style={{ marginTop: "1rem", color: "#dc2626" }}>{error}</p>
+                    )}
+                </>
+                ) : (
+                    <p className="m-note">Select an order or layby above to process a payment.</p>
+                )}
+
+                <button
+                    type="button"
+                    className="m-btn m-btn--primary"
+                    style={{ marginTop: "1rem", width: "100%" }}
+                    onClick={handlePayment}
+                    disabled={submitting || !selectedItem || paymentAmount <= 0}
+                >
+                    <CircleCheck size={16} />
+                    {submitting ? "Processing..." : "Process Payment"}
+                </button>
+            </div>
+        </>
     );
 }

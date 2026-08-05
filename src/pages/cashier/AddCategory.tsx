@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { FolderOpen } from "lucide-react";
 import api from "../../services/api";
-import "./css/AddCategory.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 export default function AddCategory() {
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [formData, setFormData] = useState({
     categoryName: "",
     description: ""
   });
-
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -25,23 +26,21 @@ export default function AddCategory() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setMessage("");
-    setError("");
 
     try {
       const response = await api.post("/admin/categories", formData);
 
       if (response.data.success) {
-        setMessage("Category added successfully.");
+        toast.show("Category added successfully.");
         setFormData({
           categoryName: "",
           description: ""
         });
       }
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message ||
-        "Unable to add category."
+      toast.show(
+        err?.response?.data?.message || "Unable to add category.",
+        "error"
       );
     }
   };
@@ -58,40 +57,27 @@ export default function AddCategory() {
   };
 
   return (
-    <div className="category-page">
-      <div className="category-card">
-        <div className="category-header">
-          <div className="header-left">
-            <h2>Add Category</h2>
-            <p>Create a new product category.</p>
-          </div>
-          <button
-            type="button"
-            className="view-categories-btn"
-            onClick={handleViewCategories}
-          >
+    <>
+      <ManagerPageHeader
+        title="Add Category"
+        subtitle="Create a new product category."
+        actions={
+          <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={handleViewCategories}>
+            <FolderOpen size={16} />
             View Categories
           </button>
-        </div>
+        }
+      />
 
-        {message && (
-          <div className="success-message">
-            {message}
-          </div>
-        )}
-
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="category-form">
-          <div className="form-group">
-            <label>Category Name *</label>
+      <div className="m-card">
+        <form onSubmit={handleSubmit} className="m-form-grid">
+          <div className="m-field m-field--full">
+            <label htmlFor="categoryName">Category Name *</label>
             <input
+              id="categoryName"
               type="text"
               name="categoryName"
+              className="m-input"
               value={formData.categoryName}
               onChange={handleChange}
               placeholder="Enter category name"
@@ -99,10 +85,12 @@ export default function AddCategory() {
             />
           </div>
 
-          <div className="form-group">
-            <label>Description</label>
+          <div className="m-field m-field--full">
+            <label htmlFor="description">Description</label>
             <textarea
+              id="description"
               name="description"
+              className="m-textarea"
               value={formData.description}
               onChange={handleChange}
               placeholder="Enter category description"
@@ -110,10 +98,10 @@ export default function AddCategory() {
             />
           </div>
 
-          <div className="form-buttons">
+          <div className="m-field m-field--full" style={{ display: "flex", gap: "0.6rem", justifyContent: "flex-end" }}>
             <button
               type="button"
-              className="secondary-btn"
+              className="m-btn m-btn--outline"
               onClick={handleClear}
             >
               Clear
@@ -121,13 +109,13 @@ export default function AddCategory() {
 
             <button
               type="submit"
-              className="primary-btn"
+              className="m-btn m-btn--primary"
             >
               Save Category
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </>
   );
 }

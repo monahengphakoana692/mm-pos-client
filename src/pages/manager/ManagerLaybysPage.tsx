@@ -1,21 +1,31 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Package, CheckCircle2, Timer, CircleDollarSign, Eye, ReceiptText, Plus, Ban } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { laybys as initialLaybys, formatCurrency, formatDate, type Layby } from "./mockData";
+import { formatCurrency, formatDate, type Layby } from "./mockData";
+import { getLaybys, addLaybyPayment, cancelLayby } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerLaybys.css";
 
 export default function ManagerLaybysPage() {
   const toast = useToast();
-  const [laybys, setLaybys] = useState<Layby[]>(initialLaybys);
+  const [laybys, setLaybys] = useState<Layby[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [viewingLayby, setViewingLayby] = useState<Layby | null>(null);
   const [viewingPayments, setViewingPayments] = useState<Layby | null>(null);
   const [payingLayby, setPayingLayby] = useState<Layby | null>(null);
   const [cancellingLayby, setCancellingLayby] = useState<Layby | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
+
+  useEffect(() => {
+    getLaybys()
+      .then(setLaybys)
+      .catch(() => setLoadError("Unable to load laybys. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const summary = useMemo(() => {
     const active = laybys.filter((item) => item.status === "Active");
@@ -37,7 +47,7 @@ export default function ManagerLaybysPage() {
     setPaymentAmount("");
   };
 
-  const addPayment = () => {
+  const addPayment = async () => {
     if (!payingLayby) return;
     const amount = Number(paymentAmount);
     if (!amount || amount <= 0) {
@@ -48,37 +58,30 @@ export default function ManagerLaybysPage() {
       toast.show("Payment amount cannot exceed the outstanding balance.", "error");
       return;
     }
-    const payment = {
-      id: `PAY-${Math.floor(9000 + Math.random() * 900)}`,
-      amount,
-      method: "Cash" as const,
-      date: "2026-08-04",
-      receivedBy: "Manager"
-    };
-    setLaybys((current) =>
-      current.map((item) =>
-        item.id === payingLayby.id
-          ? {
-              ...item,
-              paidAmount: item.paidAmount + amount,
-              balance: item.balance - amount,
-              payments: [...item.payments, payment],
-              status: item.balance - amount === 0 ? "Completed" : item.status
-            }
-          : item
-      )
-    );
-    toast.show(`Payment of ${formatCurrency(amount)} recorded for ${payingLayby.id}.`);
+    const target = payingLayby;
     setPayingLayby(null);
+    try {
+      await addLaybyPayment(target.id, amount, "Cash");
+      const refreshed = await getLaybys();
+      setLaybys(refreshed);
+      toast.show(`Payment of ${formatCurrency(amount)} recorded for ${target.id}.`);
+    } catch (error) {
+      toast.show("Unable to record payment. Please try again.", "error");
+    }
   };
 
-  const confirmCancel = () => {
+  const confirmCancel = async () => {
     if (!cancellingLayby) return;
-    setLaybys((current) =>
-      current.map((item) => (item.id === cancellingLayby.id ? { ...item, status: "Cancelled" as const } : item))
-    );
-    toast.show(`Layby ${cancellingLayby.id} has been cancelled.`);
+    const target = cancellingLayby;
     setCancellingLayby(null);
+    try {
+      await cancelLayby(target.id);
+      const refreshed = await getLaybys();
+      setLaybys(refreshed);
+      toast.show(`Layby ${target.id} has been cancelled.`);
+    } catch (error) {
+      toast.show("Unable to cancel layby. Please try again.", "error");
+    }
   };
 
   return (
@@ -101,6 +104,10 @@ export default function ManagerLaybysPage() {
           </article>
         ))}
       </div>
+
+      {loading && <div className="m-state">Loading laybys...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+      {!loading && laybys.length === 0 && <div className="m-empty">No laybys found.</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -242,7 +249,7 @@ export default function ManagerLaybysPage() {
               placeholder="Enter amount"
             />
           </div>
-          <p className="m-note">Payment recording will be connected to the backend later. For now it updates local state only.</p>
+          <p className="m-note">The payment is saved to the server and the layby balance is updated.</p>
         </ManagerModal>
       )}
 

@@ -5,9 +5,12 @@ import {
     useRef
 } from "react";
 import { useNavigate } from "react-router-dom";
+import { Search, X, Plus, PackagePlus, ListOrdered } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import "./css/LaybyPage.css";
+import ManagerPageHeader from "../manager/components/ManagerPageHeader";
+import { useToast } from "../manager/components/ToastContext";
+import "../manager/css/ManagerShared.css";
 
 type Product = {
     productId: number;
@@ -44,10 +47,11 @@ type CartItem = {
 export default function LaybyPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [products, setProducts] = useState<Product[]>([]);
     const [customers, setCustomers] = useState<Customer[]>([]);
-    
+
     const [search, setSearch] = useState("");
     const [customerSearch, setCustomerSearch] = useState("");
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -58,11 +62,10 @@ export default function LaybyPage() {
     const [paymentMethod, setPaymentMethod] = useState("CASH");
     const [expiryDate, setExpiryDate] = useState("");
     const [notes, setNotes] = useState("");
-    
-    const [message, setMessage] = useState("");
+
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
-    
+
     const searchInputRef = useRef<HTMLInputElement>(null);
     const customerSearchRef = useRef<HTMLInputElement>(null);
     const [showResults, setShowResults] = useState(false);
@@ -70,7 +73,7 @@ export default function LaybyPage() {
     useEffect(() => {
         loadProducts();
         loadCustomers();
-        
+
         // Set default expiry date to 30 days from now
         const defaultExpiry = new Date();
         defaultExpiry.setDate(defaultExpiry.getDate() + 30);
@@ -103,7 +106,7 @@ export default function LaybyPage() {
     const filteredCustomers = useMemo(() => {
         if (!customerSearch.trim()) return [];
         const keyword = customerSearch.toLowerCase();
-        return customers.filter(customer => 
+        return customers.filter(customer =>
             `${customer.firstName} ${customer.lastName}`.toLowerCase().includes(keyword) ||
             customer.phone.includes(keyword) ||
             customer.email?.toLowerCase().includes(keyword)
@@ -114,7 +117,7 @@ export default function LaybyPage() {
     const filteredProducts = useMemo(() => {
         if (!search.trim()) return [];
         const keyword = search.toLowerCase();
-        return products.filter(product => 
+        return products.filter(product =>
             product.productName.toLowerCase().includes(keyword) ||
             product.sku.toLowerCase().includes(keyword) ||
             product.barcode?.toLowerCase().includes(keyword)
@@ -148,7 +151,7 @@ export default function LaybyPage() {
 
         setCart(prev => {
             const exists = prev.find(item => item.productId === selectedProduct.productId);
-            
+
             if (exists) {
                 return prev.map(item => {
                     if (item.productId !== selectedProduct.productId) return item;
@@ -209,45 +212,47 @@ export default function LaybyPage() {
 
     const balance = subtotal - deposit;
 
+    const notifyError = (message: string) => toast.show(message, "error");
+    const notifySuccess = (message: string) => toast.show(message);
+
     // Create layby
     const createLayby = async () => {
-        setMessage("");
         setError("");
 
         if (!user) {
-            setError("You are not logged in.");
+            notifyError("You are not logged in.");
             return;
         }
 
         if (!selectedCustomer) {
-            setError("Please select a customer.");
+            notifyError("Please select a customer.");
             return;
         }
 
         if (cart.length === 0) {
-            setError("Cart is empty. Please add products.");
+            notifyError("Cart is empty. Please add products.");
             return;
         }
 
         if (deposit < 0) {
-            setError("Deposit cannot be negative.");
+            notifyError("Deposit cannot be negative.");
             return;
         }
 
         if (deposit > subtotal) {
-            setError("Deposit cannot exceed total amount.");
+            notifyError("Deposit cannot exceed total amount.");
             return;
         }
 
         if (!expiryDate) {
-            setError("Please select an expiry date.");
+            notifyError("Please select an expiry date.");
             return;
         }
 
         const expiry = new Date(expiryDate);
         const today = new Date();
         if (expiry <= today) {
-            setError("Expiry date must be in the future.");
+            notifyError("Expiry date must be in the future.");
             return;
         }
 
@@ -273,7 +278,7 @@ export default function LaybyPage() {
             const response = await api.post("/admin/laybys", laybyData);
 
             if (response.data.success) {
-                setMessage("Layby created successfully!");
+                notifySuccess("Layby created successfully!");
                 setCart([]);
                 setDeposit(0);
                 clearCustomer();
@@ -284,12 +289,12 @@ export default function LaybyPage() {
                 defaultExpiry.setDate(defaultExpiry.getDate() + 30);
                 setExpiryDate(defaultExpiry.toISOString().split('T')[0]);
             } else {
-                setError(response.data.message || "Failed to create layby.");
+                notifyError(response.data.message || "Failed to create layby.");
             }
         } catch (err: any) {
             console.error("Create layby error:", err);
-            setError(
-                err.response?.data?.message || 
+            notifyError(
+                err.response?.data?.message ||
                 "Unable to create layby. Please try again."
             );
         } finally {
@@ -312,204 +317,204 @@ export default function LaybyPage() {
     };
 
     return (
-        <div className="layby-page">
-            <div className="layby-container">
-                <div className="layby-header">
-                    <h2>Create Layby</h2>
-                    <button 
-                        className="view-laybys-btn"
-                        onClick={goToViewLaybys}
-                    >
+        <>
+            <ManagerPageHeader
+                title="Create Layby"
+                subtitle="Create a layby agreement with a deposit."
+                actions={
+                    <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={goToViewLaybys}>
+                        <ListOrdered size={16} />
                         View Laybys
                     </button>
-                </div>
+                }
+            />
 
-                {message && <div className="success-message">{message}</div>}
-                {error && <div className="error-message">{error}</div>}
-
-                {/* Customer & Details Form - Compact Row Layout */}
-                <div className="layby-form">
-                    <div className="form-row">
-                        <div className="form-group customer-search-group">
-                            <label>Customer *</label>
-                            <div className="search-wrapper">
-                                <input
-                                    ref={customerSearchRef}
-                                    type="text"
-                                    placeholder="Search by name, phone, or email..."
-                                    value={customerSearch}
-                                    onChange={(e) => {
-                                        setCustomerSearch(e.target.value);
-                                        setShowCustomerResults(true);
-                                        if (!e.target.value) {
-                                            clearCustomer();
-                                        }
-                                    }}
-                                    onFocus={() => setShowCustomerResults(true)}
-                                    onBlur={() => {
-                                        setTimeout(() => setShowCustomerResults(false), 200);
-                                    }}
-                                    className="customer-search-input"
-                                />
-                                {selectedCustomer && (
-                                    <button 
-                                        className="clear-customer-btn"
-                                        onClick={clearCustomer}
-                                        type="button"
-                                    >
-                                        ✕
-                                    </button>
-                                )}
-                                {showCustomerResults && customerSearch && filteredCustomers.length > 0 && (
-                                    <div className="search-results customer-results">
-                                        {filteredCustomers.map(customer => (
-                                            <div
-                                                key={customer.customerId}
-                                                className="search-item"
-                                                onMouseDown={() => selectCustomer(customer)}
-                                            >
-                                                <strong>{customer.firstName} {customer.lastName}</strong>
-                                                <br />
-                                                <span className="customer-phone">📞 {customer.phone}</span>
-                                                {customer.email && (
-                                                    <span className="customer-email">✉️ {customer.email}</span>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                {showCustomerResults && customerSearch && filteredCustomers.length === 0 && (
-                                    <div className="search-results no-results">
-                                        <p>No customers found.</p>
-                                    </div>
-                                )}
-                            </div>
-                            {selectedCustomer && (
-                                <div className="selected-customer-info">
-                                    <span className="customer-name">
-                                        {selectedCustomer.firstName} {selectedCustomer.lastName}
-                                    </span>
-                                    <span className="customer-phone">📞 {selectedCustomer.phone}</span>
-                                    {selectedCustomer.email && (
-                                        <span className="customer-email">✉️ {selectedCustomer.email}</span>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label>Expiry Date *</label>
+            <div className="m-card">
+                <h3 className="m-card-header">Customer & Layby Details</h3>
+                <div className="m-form-grid">
+                    <div className="m-field">
+                        <label htmlFor="customerSearch">Customer *</label>
+                        <div className="m-search" style={{ background: "#ffffff", gap: "0.5rem" }}>
+                            <Search size={16} />
                             <input
-                                type="date"
-                                value={expiryDate}
-                                onChange={(e) => setExpiryDate(e.target.value)}
-                                min={new Date().toISOString().split('T')[0]}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Deposit (M)</label>
-                            <input
-                                type="number"
-                                min="0"
-                                max={subtotal}
-                                value={deposit}
-                                onChange={(e) => setDeposit(Number(e.target.value))}
-                                placeholder="0.00"
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Payment Method</label>
-                            <select
-                                value={paymentMethod}
-                                onChange={(e) => setPaymentMethod(e.target.value)}
-                            >
-                                <option value="CASH">Cash</option>
-                                <option value="CARD">Card</option>
-                                <option value="MOBILE_MONEY">Mobile Money</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="form-row">
-                        <div className="form-group full-width">
-                            <label>Notes</label>
-                            <textarea
-                                value={notes}
-                                onChange={(e) => setNotes(e.target.value)}
-                                placeholder="Additional notes..."
-                                rows={1}
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Products Section */}
-                <div className="products-section">
-                    <h3>Products</h3>
-                    
-                    <div className="product-search">
-                        <div className="search-wrapper">
-                            <input
-                                ref={searchInputRef}
+                                id="customerSearch"
+                                ref={customerSearchRef}
                                 type="text"
-                                placeholder="Search Product..."
-                                value={search}
+                                placeholder="Search by name, phone, or email..."
+                                value={customerSearch}
                                 onChange={(e) => {
-                                    setSearch(e.target.value);
-                                    setShowResults(true);
+                                    setCustomerSearch(e.target.value);
+                                    setShowCustomerResults(true);
                                     if (!e.target.value) {
-                                        setSelectedProduct(null);
+                                        clearCustomer();
                                     }
                                 }}
-                                onFocus={() => setShowResults(true)}
+                                onFocus={() => setShowCustomerResults(true)}
                                 onBlur={() => {
-                                    setTimeout(() => setShowResults(false), 200);
+                                    setTimeout(() => setShowCustomerResults(false), 200);
                                 }}
                             />
-                            {showResults && search && filteredProducts.length > 0 && (
-                                <div className="search-results">
-                                    {filteredProducts.map(product => (
-                                        <div
-                                            key={product.productId}
-                                            className="search-item"
-                                            onMouseDown={() => selectProduct(product)}
-                                        >
-                                            <strong>{product.productName}</strong>
-                                            <br />
-                                            <span className="sku">SKU: {product.sku}</span>
-                                            <span className="price">
-                                                {formatCurrency(product.sellingPrice)}
-                                            </span>
-                                            <span className="stock">
-                                                Stock: {product.inventory?.quantityAvailable ?? 0}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
+                            {selectedCustomer && (
+                                <button
+                                    type="button"
+                                    className="m-icon-btn"
+                                    onClick={clearCustomer}
+                                    aria-label="Clear customer"
+                                >
+                                    <X size={14} />
+                                </button>
                             )}
                         </div>
-                        <button 
-                            className="add-btn"
-                            onClick={addToCart}
-                            disabled={!selectedProduct}
-                        >
-                            Add
-                        </button>
+                        {showCustomerResults && customerSearch && filteredCustomers.length > 0 && (
+                            <div className="m-card" style={{ padding: "0.5rem", marginTop: "0.35rem" }}>
+                                {filteredCustomers.map(customer => (
+                                    <button
+                                        key={customer.customerId}
+                                        type="button"
+                                        style={{ display: "block", width: "100%", textAlign: "left", padding: "0.5rem", background: "transparent", border: "none", cursor: "pointer", borderRadius: "8px" }}
+                                        className="m-user-cell"
+                                        onMouseDown={() => selectCustomer(customer)}
+                                    >
+                                        <span className="m-avatar">
+                                            {(customer.firstName.charAt(0) + customer.lastName.charAt(0)).toUpperCase()}
+                                        </span>
+                                        <span>
+                                            <span className="m-user-cell-name">{customer.firstName} {customer.lastName}</span>
+                                            <span className="m-cell-muted"> {customer.phone}</span>
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        {showCustomerResults && customerSearch && filteredCustomers.length === 0 && (
+                            <div className="m-card" style={{ padding: "0.75rem", marginTop: "0.35rem" }}>
+                                <p className="m-cell-muted">No customers found.</p>
+                            </div>
+                        )}
+                        {selectedCustomer && (
+                            <div className="m-detail-rows">
+                                <div className="m-detail-row"><span>Customer</span><span>{selectedCustomer.firstName} {selectedCustomer.lastName}</span></div>
+                                <div className="m-detail-row"><span>Phone</span><span>{selectedCustomer.phone}</span></div>
+                                {selectedCustomer.email && (
+                                    <div className="m-detail-row"><span>Email</span><span>{selectedCustomer.email}</span></div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
-                    {selectedProduct && (
-                        <div className="selected-product">
-                            Selected: <strong>{selectedProduct.productName}</strong>
-                            <span className="price">{formatCurrency(selectedProduct.sellingPrice)}</span>
+                    <div className="m-field">
+                        <label htmlFor="expiryDate">Expiry Date *</label>
+                        <input
+                            id="expiryDate"
+                            type="date"
+                            className="m-input"
+                            value={expiryDate}
+                            onChange={(e) => setExpiryDate(e.target.value)}
+                            min={new Date().toISOString().split('T')[0]}
+                        />
+                    </div>
+
+                    <div className="m-field">
+                        <label htmlFor="deposit">Deposit (M)</label>
+                        <input
+                            id="deposit"
+                            type="number"
+                            min="0"
+                            max={subtotal}
+                            className="m-input"
+                            value={deposit}
+                            onChange={(e) => setDeposit(Number(e.target.value))}
+                            placeholder="0.00"
+                        />
+                    </div>
+
+                    <div className="m-field">
+                        <label htmlFor="paymentMethod">Payment Method</label>
+                        <select
+                            id="paymentMethod"
+                            className="m-select-input"
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                            <option value="CASH">Cash</option>
+                            <option value="CARD">Card</option>
+                            <option value="MOBILE_MONEY">Mobile Money</option>
+                        </select>
+                    </div>
+
+                    <div className="m-field m-field--full">
+                        <label htmlFor="notes">Notes</label>
+                        <textarea
+                            id="notes"
+                            className="m-textarea"
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Additional notes..."
+                            rows={1}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Products Section */}
+            <div className="m-card">
+                <h3 className="m-card-header">Products</h3>
+                <div className="m-field">
+                    <label htmlFor="productSearch">Search Product</label>
+                    <div className="m-search" style={{ background: "#ffffff", gap: "0.5rem" }}>
+                        <Search size={16} />
+                        <input
+                            id="productSearch"
+                            ref={searchInputRef}
+                            type="text"
+                            placeholder="Search by name, SKU, or barcode..."
+                            value={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setShowResults(true);
+                                if (!e.target.value) {
+                                    setSelectedProduct(null);
+                                }
+                            }}
+                            onFocus={() => setShowResults(true)}
+                            onBlur={() => {
+                                setTimeout(() => setShowResults(false), 200);
+                            }}
+                        />
+                    </div>
+                    {showResults && search && filteredProducts.length > 0 && (
+                        <div className="m-card" style={{ padding: "0.5rem", marginTop: "0.35rem" }}>
+                            {filteredProducts.map(product => (
+                                <button
+                                    key={product.productId}
+                                    type="button"
+                                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", textAlign: "left", padding: "0.5rem", background: "transparent", border: "none", cursor: "pointer", borderRadius: "8px", gap: "0.5rem" }}
+                                    onMouseDown={() => selectProduct(product)}
+                                >
+                                    <div>
+                                        <strong className="m-user-cell-name">{product.productName}</strong>
+                                        <span className="m-cell-muted"> SKU: {product.sku}</span>
+                                    </div>
+                                    <span className="m-cell-muted">
+                                        {formatCurrency(product.sellingPrice)} &middot; Stock: {product.inventory?.quantityAvailable ?? 0}
+                                    </span>
+                                </button>
+                            ))}
                         </div>
                     )}
+                    {selectedProduct && (
+                        <button type="button" className="m-btn m-btn--primary m-btn--sm" style={{ marginTop: "0.75rem" }} onClick={addToCart}>
+                            <Plus size={16} />
+                            Add {selectedProduct.productName} to cart ({formatCurrency(selectedProduct.sellingPrice)})
+                        </button>
+                    )}
                 </div>
+            </div>
 
-                {/* Cart Table */}
-                <div className="cart-section">
-                    <table className="product-table">
+            {/* Cart Table */}
+            <div className="m-table-wrap">
+                <div className="m-table-scroll">
+                    <table className="m-table">
                         <thead>
                             <tr>
                                 <th>Product</th>
@@ -522,71 +527,76 @@ export default function LaybyPage() {
                         <tbody>
                             {cart.map((item, index) => (
                                 <tr key={index}>
-                                    <td>{item.productName}</td>
+                                    <td className="m-cell-strong">
+                                        {item.productName}
+                                        <div className="m-cell-muted">{item.sku}</div>
+                                    </td>
                                     <td>
                                         <input
+                                            className="m-input"
+                                            style={{ width: "80px" }}
                                             type="number"
                                             min="1"
                                             value={item.quantity}
-                                            onChange={(e) => 
+                                            onChange={(e) =>
                                                 updateQuantity(index, Number(e.target.value))
                                             }
                                         />
                                     </td>
-                                    <td>{formatCurrency(item.unitPrice)}</td>
-                                    <td>{formatCurrency(item.total)}</td>
-                                    <td>
+                                    <td className="m-cell-money">{formatCurrency(item.unitPrice)}</td>
+                                    <td className="m-cell-money">{formatCurrency(item.total)}</td>
+                                    <td className="m-table-actions">
                                         <button
-                                            className="remove-btn"
+                                            type="button"
+                                            className="m-icon-btn m-icon-btn--danger"
                                             onClick={() => removeItem(index)}
+                                            aria-label={`Remove ${item.productName}`}
                                         >
-                                            ✕
+                                            <X size={16} />
                                         </button>
                                     </td>
                                 </tr>
                             ))}
                             {cart.length === 0 && (
                                 <tr>
-                                    <td colSpan={5} className="empty-cart">
-                                        No products added yet
-                                    </td>
+                                    <td colSpan={5} className="m-empty-state"><p>No products added yet.</p></td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
                 </div>
+                {error && (
+                    <div className="m-table-footer">
+                        <p className="m-cell-muted" style={{ color: "#dc2626" }}>{error}</p>
+                    </div>
+                )}
+            </div>
 
-                {/* Summary */}
-                <div className="summary-box">
-                    <div className="summary-row">
-                        <span>Subtotal</span>
-                        <span>{formatCurrency(subtotal)}</span>
-                    </div>
-                    <div className="summary-row deposit">
-                        <span>Deposit</span>
-                        <span>{formatCurrency(deposit)}</span>
-                    </div>
-                    <div className="summary-row balance">
-                        <span>Balance</span>
-                        <span>{formatCurrency(balance)}</span>
-                    </div>
+            {/* Summary */}
+            <div className="m-card">
+                <div className="m-detail-rows">
+                    <div className="m-detail-row"><span>Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
+                    <div className="m-detail-row"><span>Deposit</span><span>{formatCurrency(deposit)}</span></div>
+                    <div className="m-detail-row"><span>Balance</span><span>{formatCurrency(balance)}</span></div>
                 </div>
 
-                {/* Create Button */}
                 <button
-                    className="create-btn"
+                    type="button"
+                    className="m-btn m-btn--primary"
+                    style={{ marginTop: "1rem", width: "100%" }}
                     onClick={createLayby}
                     disabled={
-                        submitting || 
-                        cart.length === 0 || 
-                        !selectedCustomer || 
+                        submitting ||
+                        cart.length === 0 ||
+                        !selectedCustomer ||
                         !expiryDate ||
                         deposit < 0
                     }
                 >
+                    <PackagePlus size={16} />
                     {submitting ? "Creating..." : "Create Layby"}
                 </button>
             </div>
-        </div>
+        </>
     );
 }

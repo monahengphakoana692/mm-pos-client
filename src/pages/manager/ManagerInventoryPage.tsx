@@ -1,27 +1,40 @@
-import { useMemo, useState } from "react";
-import { Boxes, TriangleAlert, CircleX, Wallet, SlidersHorizontal, ArrowLeftRight, History } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Boxes, TriangleAlert, CircleX, Wallet, SlidersHorizontal, History } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { products, categories, stockMovements, formatCurrency, formatDate, buildInventoryItems, type InventoryItem } from "./mockData";
+import { formatCurrency, formatDate, type InventoryItem, type Category } from "./mockData";
+import { getInventory, getCategories, getStockMovements, adjustStock, type StockMovementEntry } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerInventory.css";
 
 export default function ManagerInventoryPage() {
   const toast = useToast();
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
+  const [movements, setMovements] = useState<StockMovementEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const [adjusting, setAdjusting] = useState<InventoryItem | null>(null);
-  const [transferring, setTransferring] = useState<InventoryItem | null>(null);
   const [viewingMovements, setViewingMovements] = useState(false);
   const [adjustValue, setAdjustValue] = useState("");
-  const [transferTo, setTransferTo] = useState("");
-  const [transferQty, setTransferQty] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
 
-  const inventory = useMemo(() => buildInventoryItems(products), []);
+  useEffect(() => {
+    Promise.all([getInventory(), getCategories()])
+      .then(([inventoryData, categoryData]) => {
+        setInventory(inventoryData);
+        setCategoriesList(categoryData);
+      })
+      .catch(() => setLoadError("Unable to load inventory. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const summary = useMemo(() => {
     const low = inventory.filter((item) => item.stockStatus === "Low Stock").length;
@@ -56,31 +69,43 @@ export default function ManagerInventoryPage() {
   const openAdjust = (item: InventoryItem) => {
     setAdjusting(item);
     setAdjustValue(String(item.stock));
+    setAdjustReason("");
   };
 
-  const openTransfer = (item: InventoryItem) => {
-    setTransferring(item);
-    setTransferQty("1");
+  const openMovements = async () => {
+    setViewingMovements(true);
+    setMovements([]);
+    try {
+      const data = await getStockMovements();
+      setMovements(data);
+    } catch {
+      toast.show("Unable to load stock movements.", "error");
+    }
   };
 
-  const saveAdjustment = () => {
+  const saveAdjustment = async () => {
     const value = Number(adjustValue);
     if (!adjusting || Number.isNaN(value)) {
       toast.show("Enter a valid stock count.", "error");
       return;
     }
-    toast.show(`Stock adjustment saved for ${adjusting.name}. New count: ${value}.`);
-    setAdjusting(null);
-  };
-
-  const saveTransfer = () => {
-    if (!transferring) return;
-    if (!transferTo.trim()) {
-      toast.show("Select a destination location.", "error");
+    const delta = value - adjusting.stock;
+    if (delta === 0) {
+      toast.show("No change to stock count.", "info");
       return;
     }
-    toast.show(`Transferred ${transferQty} unit(s) of ${transferring.name} to ${transferTo}.`);
-    setTransferring(null);
+    setSaving(true);
+    try {
+      await adjustStock(adjusting.id, delta, adjustReason.trim() || undefined);
+      toast.show(`Stock adjustment saved for ${adjusting.name}. New count: ${value}.`);
+      setAdjusting(null);
+      const data = await getInventory();
+      setInventory(data);
+    } catch {
+      toast.show("Failed to save stock adjustment. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -112,7 +137,7 @@ export default function ManagerInventoryPage() {
       >
         <select className="m-select" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
           <option value="all">All categories</option>
-          {categories.map((category) => (
+          {categoriesList.map((category) => (
             <option key={category.id} value={category.name}>{category.name}</option>
           ))}
         </select>
@@ -122,11 +147,14 @@ export default function ManagerInventoryPage() {
           <option value="Low Stock">Low Stock</option>
           <option value="Out of Stock">Out of Stock</option>
         </select>
-        <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={() => setViewingMovements(true)}>
+        <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={openMovements}>
           <History size={14} />
           View Movement History
         </button>
       </ManagerFilterBar>
+
+      {loading && <div className="m-state">Loading inventory...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -145,36 +173,34 @@ export default function ManagerInventoryPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((item) => (
-                <tr key={item.id}>
-                  <td className="m-cell-strong">{item.name}</td>
-                  <td>{item.sku}</td>
-                  <td>{item.category}</td>
-                  <td>{item.stock}</td>
-                  <td>{item.minStock}</td>
-                  <td><ManagerStatusBadge status={item.stockStatus} /></td>
-                  <td className="m-cell-money">{formatCurrency(item.costPrice)}</td>
-                  <td className="m-cell-money">{formatCurrency(item.inventoryValue)}</td>
-                  <td className="m-cell-muted">{formatDate(item.lastUpdated)}</td>
-                  <td className="m-table-actions">
-                    <div className="inventory-actions">
-                      <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={() => openAdjust(item)}>
-                        <SlidersHorizontal size={14} />
-                        Adjust
-                      </button>
-                      <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={() => openTransfer(item)}>
-                        <ArrowLeftRight size={14} />
-                        Transfer
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {filtered.map((item) => (
+                  <tr key={item.id}>
+                    <td className="m-cell-strong">{item.name}</td>
+                    <td>{item.sku}</td>
+                    <td>{item.category}</td>
+                    <td>{item.stock}</td>
+                    <td>{item.minStock}</td>
+                    <td><ManagerStatusBadge status={item.stockStatus} /></td>
+                    <td className="m-cell-money">{formatCurrency(item.costPrice)}</td>
+                    <td className="m-cell-money">{formatCurrency(item.inventoryValue)}</td>
+                    <td className="m-cell-muted">{formatDate(item.lastUpdated)}</td>
+                    <td className="m-table-actions">
+                      <div className="inventory-actions">
+                        <button type="button" className="m-btn m-btn--outline m-btn--sm" onClick={() => openAdjust(item)}>
+                          <SlidersHorizontal size={14} />
+                          Adjust
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No inventory items found matching your filters.</p>
           </div>
@@ -188,7 +214,7 @@ export default function ManagerInventoryPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setAdjusting(null)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveAdjustment}>Save Adjustment</button>
+              <button type="button" className="m-btn m-btn--primary" onClick={saveAdjustment} disabled={saving}>Save Adjustment</button>
             </>
           }
         >
@@ -200,37 +226,10 @@ export default function ManagerInventoryPage() {
             <label htmlFor="adjust-value">New stock count</label>
             <input id="adjust-value" className="m-input" type="number" value={adjustValue} onChange={(event) => setAdjustValue(event.target.value)} />
           </div>
-          <p className="m-note">Stock adjustments will be connected to the backend later. For now this is UI only.</p>
-        </ManagerModal>
-      )}
-
-      {transferring && (
-        <ManagerModal
-          title={`Stock Transfer — ${transferring.name}`}
-          onClose={() => setTransferring(null)}
-          footer={
-            <>
-              <button type="button" className="m-btn m-btn--outline" onClick={() => setTransferring(null)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveTransfer}>Transfer Stock</button>
-            </>
-          }
-        >
-          <div className="m-form-grid">
-            <div className="m-field">
-              <label htmlFor="transfer-qty">Quantity</label>
-              <input id="transfer-qty" className="m-input" type="number" min="1" value={transferQty} onChange={(event) => setTransferQty(event.target.value)} />
-            </div>
-            <div className="m-field">
-              <label htmlFor="transfer-to">Destination</label>
-              <select id="transfer-to" className="m-select-input" value={transferTo} onChange={(event) => setTransferTo(event.target.value)}>
-                <option value="">Select location</option>
-                <option value="Main Store">Main Store</option>
-                <option value="Warehouse">Warehouse</option>
-                <option value="Branch 2">Branch 2</option>
-              </select>
-            </div>
+          <div className="m-field">
+            <label htmlFor="adjust-reason">Reason (optional)</label>
+            <input id="adjust-reason" className="m-input" value={adjustReason} onChange={(event) => setAdjustReason(event.target.value)} placeholder="e.g. Stock take, damaged goods" />
           </div>
-          <p className="m-note">Stock transfers will be connected to the backend later. For now this is UI only.</p>
         </ManagerModal>
       )}
 
@@ -255,18 +254,26 @@ export default function ManagerInventoryPage() {
                   <th>Date</th>
                 </tr>
               </thead>
-              <tbody>
-                {stockMovements.map((movement) => (
-                  <tr key={movement.id}>
-                    <td className="m-cell-strong">{movement.id}</td>
-                    <td>{movement.product}</td>
-                    <td>{movement.type}</td>
-                    <td className={movement.quantity < 0 ? "movement-qty movement-qty--out" : "movement-qty"}>{movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}</td>
-                    <td>{movement.user}</td>
-                    <td className="m-cell-muted">{formatDate(movement.date)}</td>
+              {movements.length === 0 ? (
+                <tbody>
+                  <tr>
+                    <td colSpan={6} className="m-empty">Loading movement history...</td>
                   </tr>
-                ))}
-              </tbody>
+                </tbody>
+              ) : (
+                <tbody>
+                  {movements.map((movement) => (
+                    <tr key={movement.id}>
+                      <td className="m-cell-strong">{movement.id}</td>
+                      <td>{movement.product}</td>
+                      <td>{movement.type}</td>
+                      <td className={movement.quantity < 0 ? "movement-qty movement-qty--out" : "movement-qty"}>{movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}</td>
+                      <td>{movement.user}</td>
+                      <td className="m-cell-muted">{formatDate(movement.date)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              )}
             </table>
           </div>
         </ManagerModal>

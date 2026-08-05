@@ -558,6 +558,12 @@
   overflow-y: auto;
 }
 
+.m-subsection-title {
+  font-size: 0.95rem;
+  color: #0f172a;
+  margin: 1.25rem 0 0.75rem;
+}
+
 .m-modal-footer {
   display: flex;
   align-items: center;

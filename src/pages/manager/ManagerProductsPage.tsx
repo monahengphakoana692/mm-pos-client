@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Eye, Pencil, Trash2 } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { products as initialProducts, categories, formatCurrency, buildInventoryItems, type Product } from "./mockData";
+import { formatCurrency, buildInventoryItems, type Product, type Category } from "./mockData";
+import { getProducts, createProduct, updateProduct, deleteProduct, getCategories } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerProducts.css";
 
@@ -26,7 +27,7 @@ const emptyForm: ProductForm = {
   name: "",
   sku: "",
   barcode: "",
-  category: categories[0].name,
+  category: "",
   costPrice: "",
   sellingPrice: "",
   taxable: true,
@@ -35,9 +36,15 @@ const emptyForm: ProductForm = {
   status: "Active"
 };
 
+const numericId = (value: string): number => Number(value.replace(/\D/g, "")) || 0;
+
 export default function ManagerProductsPage() {
   const toast = useToast();
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
@@ -46,6 +53,16 @@ export default function ManagerProductsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [deleting, setDeleting] = useState<Product | null>(null);
+
+  useEffect(() => {
+    Promise.all([getProducts(), getCategories()])
+      .then(([productData, categoryData]) => {
+        setProducts(productData);
+        setCategoriesList(categoryData);
+      })
+      .catch(() => setLoadError("Unable to load products. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   const inventory = useMemo(() => buildInventoryItems(products), [products]);
 
@@ -67,7 +84,7 @@ export default function ManagerProductsPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, category: categoriesList[0]?.name ?? "Uncategorized" });
     setFormOpen(true);
   };
 
@@ -88,59 +105,84 @@ export default function ManagerProductsPage() {
     setFormOpen(true);
   };
 
-  const saveProduct = () => {
+  const saveProduct = async () => {
     if (!form.name.trim() || !form.sku.trim()) {
       toast.show("Product name and SKU are required.", "error");
       return;
     }
-    if (editing) {
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === editing.id
-            ? {
-                ...product,
-                name: form.name,
-                sku: form.sku,
-                barcode: form.barcode,
-                category: form.category,
-                costPrice: Number(form.costPrice) || 0,
-                sellingPrice: Number(form.sellingPrice) || 0,
-                taxable: form.taxable,
-                stock: Number(form.stock) || 0,
-                minStock: Number(form.minStock) || 0,
-                status: form.status,
-                lastUpdated: "2026-08-04"
-              }
-            : product
-        )
-      );
-      toast.show(`Product ${form.name} updated.`);
-    } else {
-      const newProduct: Product = {
-        id: `PRD-${String(products.length + 1).padStart(4, "0")}`,
-        name: form.name,
-        sku: form.sku,
-        barcode: form.barcode || "Pending",
-        category: form.category,
-        costPrice: Number(form.costPrice) || 0,
-        sellingPrice: Number(form.sellingPrice) || 0,
-        taxable: form.taxable,
-        stock: Number(form.stock) || 0,
-        minStock: Number(form.minStock) || 0,
-        status: form.status,
-        lastUpdated: "2026-08-04"
-      };
-      setProducts((current) => [...current, newProduct]);
-      toast.show(`Product ${form.name} created.`);
+    const sku = form.sku.trim();
+    const duplicateSku = products.some(
+      (product) => product.sku.toLowerCase() === sku.toLowerCase() && product.id !== editing?.id
+    );
+    if (duplicateSku) {
+      toast.show(`SKU "${sku}" is already in use.`, "error");
+      return;
     }
-    setFormOpen(false);
+    const barcode = form.barcode.trim();
+    if (barcode) {
+      const duplicateBarcode = products.some(
+        (product) => product.barcode.toLowerCase() === barcode.toLowerCase() && product.id !== editing?.id
+      );
+      if (duplicateBarcode) {
+        toast.show(`Barcode "${barcode}" is already in use.`, "error");
+        return;
+      }
+    }
+    const categoryId = numericId(categoriesList.find((category) => category.name === form.category)?.id ?? "");
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateProduct(editing.id, {
+          categoryId,
+          sku: form.sku.trim(),
+          barcode: form.barcode.trim(),
+          productName: form.name.trim(),
+          sellingPrice: Number(form.sellingPrice) || 0,
+          costPrice: Number(form.costPrice) || 0,
+          taxable: form.taxable,
+          status: form.status === "Active",
+          stock: Number(form.stock) || 0,
+          minStock: Number(form.minStock) || 0
+        });
+        toast.show(`Product ${form.name} updated.`);
+      } else {
+        await createProduct({
+          categoryId,
+          sku: form.sku.trim(),
+          barcode: form.barcode.trim(),
+          productName: form.name.trim(),
+          sellingPrice: Number(form.sellingPrice) || 0,
+          costPrice: Number(form.costPrice) || 0,
+          taxable: form.taxable,
+          initialStock: Number(form.stock) || 0
+        });
+        toast.show(`Product ${form.name} created.`);
+      }
+      setFormOpen(false);
+      const [productData, categoryData] = await Promise.all([getProducts(), getCategories()]);
+      setProducts(productData);
+      setCategoriesList(categoryData);
+    } catch {
+      toast.show("Failed to save product. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleting) return;
-    setProducts((current) => current.filter((product) => product.id !== deleting.id));
-    toast.show(`Product ${deleting.name} deleted.`);
-    setDeleting(null);
+    setSaving(true);
+    try {
+      await deleteProduct(deleting.id);
+      toast.show(`Product ${deleting.name} deleted.`);
+      setDeleting(null);
+      const productData = await getProducts();
+      setProducts(productData);
+    } catch {
+      toast.show("Failed to delete product. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -164,7 +206,7 @@ export default function ManagerProductsPage() {
       >
         <select className="m-select" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
           <option value="all">All categories</option>
-          {categories.map((category) => (
+          {categoriesList.map((category) => (
             <option key={category.id} value={category.name}>{category.name}</option>
           ))}
         </select>
@@ -175,6 +217,9 @@ export default function ManagerProductsPage() {
           <option value="Out of Stock">Out of Stock</option>
         </select>
       </ManagerFilterBar>
+
+      {loading && <div className="m-state">Loading products...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -194,46 +239,48 @@ export default function ManagerProductsPage() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((product) => (
-                <tr key={product.id}>
-                  <td className="m-cell-strong">{product.name}</td>
-                  <td>{product.sku}</td>
-                  <td className="m-cell-muted">{product.barcode}</td>
-                  <td>{product.category}</td>
-                  <td className="m-cell-money">{formatCurrency(product.costPrice)}</td>
-                  <td className="m-cell-money">{formatCurrency(product.sellingPrice)}</td>
-                  <td>{product.taxable ? "Yes" : "No"}</td>
-                  <td>
-                    <span className={product.stock === 0 ? "product-stock product-stock--empty" : product.stock <= product.minStock ? "product-stock product-stock--low" : "product-stock"}>{product.stock}</span>
-                  </td>
-                  <td>{product.minStock}</td>
-                  <td><ManagerStatusBadge status={product.status} /></td>
-                  <td className="m-table-actions">
-                    <div className="product-actions">
-                      <button type="button" className="m-icon-btn" title="View" onClick={() => setViewing(product)}>
-                        <Eye size={16} />
-                      </button>
-                      <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(product)}>
-                        <Pencil size={16} />
-                      </button>
-                      <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(product)}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!loading && (
+              <tbody>
+                {filtered.map((product) => (
+                  <tr key={product.id}>
+                    <td className="m-cell-strong">{product.name}</td>
+                    <td>{product.sku}</td>
+                    <td className="m-cell-muted">{product.barcode}</td>
+                    <td>{product.category}</td>
+                    <td className="m-cell-money">{formatCurrency(product.costPrice)}</td>
+                    <td className="m-cell-money">{formatCurrency(product.sellingPrice)}</td>
+                    <td>{product.taxable ? "Yes" : "No"}</td>
+                    <td>
+                      <span className={product.stock === 0 ? "product-stock product-stock--empty" : product.stock <= product.minStock ? "product-stock product-stock--low" : "product-stock"}>{product.stock}</span>
+                    </td>
+                    <td>{product.minStock}</td>
+                    <td><ManagerStatusBadge status={product.status} /></td>
+                    <td className="m-table-actions">
+                      <div className="product-actions">
+                        <button type="button" className="m-icon-btn" title="View" onClick={() => setViewing(product)}>
+                          <Eye size={16} />
+                        </button>
+                        <button type="button" className="m-icon-btn" title="Edit" onClick={() => openEdit(product)}>
+                          <Pencil size={16} />
+                        </button>
+                        <button type="button" className="m-icon-btn m-icon-btn--danger" title="Delete" onClick={() => setDeleting(product)}>
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No products found matching your filters.</p>
           </div>
         )}
         <div className="m-table-footer">
-          <span>{filtered.length} product(s) shown</span>
+          <span>{loading ? "Loading..." : `${filtered.length} product(s) shown`}</span>
         </div>
       </div>
 
@@ -269,7 +316,7 @@ export default function ManagerProductsPage() {
           footer={
             <>
               <button type="button" className="m-btn m-btn--outline" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="m-btn m-btn--primary" onClick={saveProduct}>
+              <button type="button" className="m-btn m-btn--primary" onClick={saveProduct} disabled={saving}>
                 {editing ? "Save Changes" : "Add Product"}
               </button>
             </>
@@ -291,7 +338,7 @@ export default function ManagerProductsPage() {
             <div className="m-field">
               <label htmlFor="product-category">Category</label>
               <select id="product-category" className="m-select-input" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
-                {categories.map((category) => (
+                {categoriesList.map((category) => (
                   <option key={category.id} value={category.name}>{category.name}</option>
                 ))}
               </select>

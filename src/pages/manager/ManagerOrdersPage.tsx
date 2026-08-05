@@ -1,17 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eye, RefreshCcw } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
 import ManagerModal from "./components/ManagerModal";
 import { useToast } from "./components/ToastContext";
-import { orders as initialOrders, orderStatuses, formatCurrency, formatDate, type Order, type OrderStatus } from "./mockData";
+import { orderStatuses, formatCurrency, formatDate, type Order, type OrderStatus } from "./mockData";
+import { getOrders, updateOrderStatus } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerOrders.css";
 
 export default function ManagerOrdersPage() {
   const toast = useToast();
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all");
@@ -19,13 +22,23 @@ export default function ManagerOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [nextStatus, setNextStatus] = useState<OrderStatus>("Pending");
 
+  useEffect(() => {
+    getOrders()
+      .then(setOrders)
+      .catch(() => setLoadError("Unable to load orders. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const today = new Date();
+    const toDateStr = (d: Date): string =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     return orders.filter((order) => {
       if (query && !`${order.id} ${order.customer} ${order.createdBy}`.toLowerCase().includes(query)) return false;
       if (statusFilter !== "all" && order.status !== statusFilter) return false;
-      if (dateFilter === "today" && order.date !== "2026-08-04") return false;
-      if (dateFilter === "month" && !order.date.startsWith("2026-08")) return false;
+      if (dateFilter === "today" && order.date !== toDateStr(today)) return false;
+      if (dateFilter === "month" && !order.date.startsWith(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`)) return false;
       return true;
     });
   }, [orders, search, statusFilter, dateFilter]);
@@ -41,13 +54,19 @@ export default function ManagerOrdersPage() {
     setNextStatus(order.status);
   };
 
-  const saveStatus = () => {
+  const saveStatus = async () => {
     if (!editingOrder) return;
-    setOrders((current) =>
-      current.map((order) => (order.id === editingOrder.id ? { ...order, status: nextStatus } : order))
-    );
-    toast.show(`Status updated for ${editingOrder.id} to ${nextStatus}.`);
+    const original = editingOrder;
     setEditingOrder(null);
+    try {
+      await updateOrderStatus(original.id, nextStatus);
+      setOrders((current) =>
+        current.map((order) => (order.id === original.id ? { ...order, status: nextStatus } : order))
+      );
+      toast.show(`Status updated for ${original.id} to ${nextStatus}.`);
+    } catch (error) {
+      toast.show("Unable to update order status. Please try again.", "error");
+    }
   };
 
   return (
@@ -75,6 +94,9 @@ export default function ManagerOrdersPage() {
           <option value="month">This month</option>
         </select>
       </ManagerFilterBar>
+
+      {loading && <div className="m-state">Loading orders...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
 
       <div className="m-table-wrap">
         <div className="m-table-scroll">
@@ -117,7 +139,7 @@ export default function ManagerOrdersPage() {
             </tbody>
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No orders found matching your filters.</p>
           </div>
@@ -146,7 +168,6 @@ export default function ManagerOrdersPage() {
             <div className="m-info-item"><span>Created By</span><strong>{selectedOrder.createdBy}</strong></div>
             <div className="m-info-item m-info-item--full"><span>Date</span><strong>{formatDate(selectedOrder.date)}</strong></div>
           </div>
-          <p className="m-note">Order line items will be connected to the backend later.</p>
         </ManagerModal>
       )}
 
@@ -173,7 +194,7 @@ export default function ManagerOrdersPage() {
               ))}
             </select>
           </div>
-          <p className="m-note">This updates the order status in frontend state only. Backend integration will follow.</p>
+          <p className="m-note">The updated status is saved to the server.</p>
         </ManagerModal>
       )}
     </>

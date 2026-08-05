@@ -23,8 +23,6 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
-  Bell,
-  Search,
   type LucideIcon
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -226,14 +224,6 @@ export default function ManagerLayout() {
           </div>
 
           <div className="manager-header-right">
-            <div className="manager-header-search">
-              <Search size={15} />
-              <input type="text" placeholder="Quick search..." />
-            </div>
-            <button type="button" className="m-icon-btn manager-header-bell" aria-label="Notifications">
-              <Bell size={18} />
-              <span className="manager-bell-dot" />
-            </button>
             <div className="manager-header-profile">
               <div className="manager-profile-avatar">{initials(displayName)}</div>
               <div>

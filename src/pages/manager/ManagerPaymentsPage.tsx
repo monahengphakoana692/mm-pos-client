@@ -1,31 +1,60 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Wallet } from "lucide-react";
 import ManagerPageHeader from "./components/ManagerPageHeader";
 import ManagerFilterBar from "./components/ManagerFilterBar";
 import ManagerStatusBadge from "./components/ManagerStatusBadge";
-import { payments, cashiers, paymentMethods, paymentTypes, formatCurrency, formatDate } from "./mockData";
+import { paymentMethods, paymentTypes, formatCurrency, formatDate } from "./mockData";
+import { getPayments } from "../../services/managerApi";
 import "./css/ManagerShared.css";
 import "./css/ManagerPayments.css";
 
 export default function ManagerPaymentsPage() {
+  const [paymentsData, setPaymentsData] = useState<Array<{
+    id: string;
+    reference: string;
+    customer: string;
+    amount: number;
+    method: string;
+    type: string;
+    receivedBy: string;
+    date: string;
+    status: string;
+  }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
   const [methodFilter, setMethodFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [cashierFilter, setCashierFilter] = useState("all");
 
+  useEffect(() => {
+    getPayments()
+      .then(setPaymentsData)
+      .catch(() => setLoadError("Unable to load payments. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const cashiers = useMemo(
+    () => Array.from(new Set(paymentsData.map((p) => p.receivedBy))).sort(),
+    [paymentsData]
+  );
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return payments.filter((payment) => {
+    const today = new Date();
+    const monthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const todayStr = `${monthPrefix}-${String(today.getDate()).padStart(2, "0")}`;
+    return paymentsData.filter((payment) => {
       if (query && !`${payment.id} ${payment.reference} ${payment.customer}`.toLowerCase().includes(query)) return false;
-      if (dateFilter === "today" && payment.date !== "2026-08-04") return false;
-      if (dateFilter === "month" && !payment.date.startsWith("2026-08")) return false;
+      if (dateFilter === "today" && payment.date !== todayStr) return false;
+      if (dateFilter === "month" && !payment.date.startsWith(monthPrefix)) return false;
       if (methodFilter !== "all" && payment.method !== methodFilter) return false;
       if (typeFilter !== "all" && payment.type !== typeFilter) return false;
       if (cashierFilter !== "all" && payment.receivedBy !== cashierFilter) return false;
       return true;
     });
-  }, [search, dateFilter, methodFilter, typeFilter, cashierFilter]);
+  }, [search, dateFilter, methodFilter, typeFilter, cashierFilter, paymentsData]);
 
   const total = filtered.reduce((sum, payment) => sum + payment.amount, 0);
 
@@ -96,6 +125,9 @@ export default function ManagerPaymentsPage() {
         </select>
       </ManagerFilterBar>
 
+      {loading && <div className="m-state">Loading payments...</div>}
+      {loadError && <div className="m-empty">{loadError}</div>}
+
       <div className="m-table-wrap">
         <div className="m-table-scroll">
           <table className="m-table">
@@ -129,7 +161,7 @@ export default function ManagerPaymentsPage() {
             </tbody>
           </table>
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="m-empty-state">
             <p>No payments found matching your filters.</p>
           </div>
