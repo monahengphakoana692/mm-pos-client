@@ -35,6 +35,7 @@ import CaptureSales from "./pages/cashier/SalesPage";
 import LaybyPage from "./pages/cashier/LaybyPage";
 import ViewLaybys from "./pages/cashier/ViewLaybys";
 import ViewCategories from "./pages/cashier/ViewCategories";
+import ViewProducts from "./pages/cashier/ViewProducts";
 import OrderPage from "./pages/cashier/OrderPage";
 import ViewOrders from "./pages/cashier/ViewOrders";
 import PaymentPage from "./pages/cashier/PaymentPage";
@@ -106,6 +107,7 @@ function App() {
             <Route path="layby" element={<LaybyPage />} />
             <Route path="view-laybys" element={<ViewLaybys />} />
             <Route path="view-categories" element={<ViewCategories />} />
+            <Route path="view-products" element={<ViewProducts />} />
             <Route path="orders" element={<OrderPage />} />
             <Route path="view-orders" element={<ViewOrders />} />
             <Route path="payments" element={<PaymentPage />} />

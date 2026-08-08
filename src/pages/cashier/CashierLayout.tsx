@@ -65,9 +65,10 @@ const navSections: NavSection[] = [
   {
     title: "Inventory",
     items: [
+      { to: "/cashier/view-products", label: "View Products", icon: Boxes },
       { to: "/cashier/view-categories", label: "View Categories", icon: Folder },
       { to: "/cashier/add-category", label: "Add Category", icon: PlusCircle },
-      { to: "/cashier/add-product", label: "Add Product", icon: Boxes }
+      { to: "/cashier/add-product", label: "Add Product", icon: PackagePlus }
     ]
   }
 ];
@@ -83,6 +84,7 @@ const headerByPath: Record<string, { title: string; subtitle: string }> = {
   "/cashier/layby": { title: "New Layby", subtitle: "Create a layby agreement." },
   "/cashier/view-laybys": { title: "View Laybys", subtitle: "Monitor all layby agreements." },
   "/cashier/view-categories": { title: "Categories", subtitle: "Browse product categories." },
+  "/cashier/view-products": { title: "Products", subtitle: "Browse the full product catalogue." },
   "/cashier/add-category": { title: "Add Category", subtitle: "Create a new product category." },
   "/cashier/add-product": { title: "Add Product", subtitle: "Add a new product to the catalogue." }
 };

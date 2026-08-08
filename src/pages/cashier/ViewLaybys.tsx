@@ -56,7 +56,6 @@ export default function ViewLaybys() {
         try {
             setLoading(true);
             const response = await api.get("/admin/models/laybys");
-            console.log("Laybys response:", response.data);
             if (response.data.success) {
                 setLaybys(response.data.data);
             } else {
